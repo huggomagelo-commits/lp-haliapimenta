@@ -843,7 +843,10 @@ function iniciarRelatos() {
   /* Clona o conjunto para o loop: quando a faixa anda uma "metade", volta ao
      início sem salto visível. Clones ficam fora da leitura de tela. */
   var msgs = [].slice.call(faixa.children);
-  msgs.forEach(function (m, i) { m.style.setProperty("--i", i); });
+  msgs.forEach(function (m, i) {
+    m.style.setProperty("--i", i);
+    if (i % 2) m.classList.add("desce");
+  });
   msgs.forEach(function (m) {
     var c = m.cloneNode(true);
     c.setAttribute("aria-hidden", "true");

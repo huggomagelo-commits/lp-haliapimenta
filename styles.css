@@ -492,7 +492,10 @@ body.menu-aberto{overflow:hidden}
   content:"";position:absolute;left:-8px;top:0;
   border-top:11px solid var(--papel-3);border-left:9px solid transparent;
 }
-.msg:nth-child(even){margin-top:38px}
+/* Alturas desencontradas. A classe vem do script, por índice no conjunto
+   original: com número ímpar de relatos, :nth-child mudaria de paridade nos
+   clones e o loop daria um salto visível. */
+.msg.desce{margin-top:38px}
 .msg-nome{display:block;font-size:13px;font-weight:700;color:var(--ouro);margin-bottom:5px}
 .msg p{font-size:15.6px;line-height:1.58;color:var(--tinta);max-width:none}
 .msg p strong{font-weight:700}
@@ -970,7 +973,7 @@ body.modal-aberto .barra-fixa,body.menu-aberto .barra-fixa{transform:translateY(
   .hero-acoes .hedge{align-self:center}
 
   .msg{width:78vw;max-width:320px;margin-right:16px}
-  .msg:nth-child(even){margin-top:26px}
+  .msg.desce{margin-top:26px}
   .msg p{font-size:15.2px}
   .relatos-dica{font-size:11px;margin-left:6px}
 

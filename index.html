@@ -127,10 +127,10 @@
       </div>
     </div>
 
-    <!-- Prova do hero. Quando a carta real chegar, basta descomentar a <img> com o arquivo
-         img/caso-1.webp (dados pessoais tarjados): o selo "Caso real" e a legenda de caso
-         aparecem sozinhos. Sem imagem, o cartão mostra um documento ilustrativo e não
-         afirma caso nenhum. -->
+    <!-- Prova do hero: carta de concessão real, com nome, CPF, número do benefício e
+         dados bancários tarjados (img/caso-1.jpg). Com a <img> presente, o CSS mostra o
+         selo "Caso real" e a legenda de caso. Sem ela, o cartão volta ao documento
+         ilustrativo e não afirma caso nenhum. -->
     <div class="hero-prova">
       <figure class="provinha">
         <span class="provinha-selo" aria-hidden="true">Caso<br>real</span>
@@ -139,11 +139,13 @@
             <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
             <span class="doc-check"><svg><use href="#i-check"/></svg></span>
           </div>
-          <!-- <img src="img/caso-1.webp" width="600" height="750" alt="Carta de concessão de salário-maternidade emitida pelo INSS, com dados pessoais ocultos"> -->
+          <img src="img/caso-1.jpg" width="900" height="1125" decoding="async"
+               alt="Carta de concessão de salário-maternidade emitida pelo INSS, com os dados pessoais da cliente ocultos">
         </div>
         <figcaption>
           <span class="leg-caso"><b>Carta de concessão emitida</b>
-          Documento oficial do INSS confirmando o benefício, obtido após análise jurídica do caso.</span>
+          Documento oficial do INSS confirmando o benefício, obtido após análise jurídica do caso.
+          Dados pessoais da cliente ocultos.</span>
           <span class="leg-ilustra"><b>A resposta que você procura</b>
           O pedido termina com a carta do INSS. Nosso trabalho é fazer ele chegar correto até lá.</span>
         </figcaption>
@@ -313,6 +315,31 @@
         <span class="msg-via">via WhatsApp</span>
         <span class="digitando" aria-hidden="true"><i></i><i></i><i></i></span>
       </figure>
+
+      <figure class="msg">
+        <figcaption class="msg-nome">Palona D.</figcaption>
+        <blockquote><p>Quem tiver interesse de fazer seu salário-maternidade, eu super indico essa
+        advogada. Fui uma das que fiz com ela e <strong>deu super certo, rápido e sem
+        burocracia</strong>. Amei, foi um prazer fazer o meu com você. Obrigada pelo carinho.</p></blockquote>
+        <span class="msg-via">avaliação no Google</span>
+        <span class="digitando" aria-hidden="true"><i></i><i></i><i></i></span>
+      </figure>
+
+      <figure class="msg">
+        <figcaption class="msg-nome">Selene D.</figcaption>
+        <blockquote><p>Maravilhosa, <strong>pessoas e trabalho excelente</strong>. Só tenho a
+        agradecer.</p></blockquote>
+        <span class="msg-via">avaliação no Google</span>
+        <span class="digitando" aria-hidden="true"><i></i><i></i><i></i></span>
+      </figure>
+
+      <figure class="msg">
+        <figcaption class="msg-nome">Lucielma C.</figcaption>
+        <blockquote><p>Muito bom. <strong>Ganhei 3 benefícios</strong>, só tenho a agradecer a todos
+        do escritório. Muito obrigado, Matos Pimenta.</p></blockquote>
+        <span class="msg-via">avaliação no Google</span>
+        <span class="digitando" aria-hidden="true"><i></i><i></i><i></i></span>
+      </figure>
     </div>
   </div>
 
@@ -441,7 +468,7 @@
   <div class="wrap">
     <div class="sobre-grid reveal">
       <figure class="retrato">
-        <img src="img/halia.jpg" width="707" height="884" loading="lazy" decoding="async"
+        <img src="img/halia.jpg" width="960" height="1200" loading="lazy" decoding="async"
              alt="Dra. Halia Georgete Lima Pimenta, advogada previdenciária">
         <figcaption class="retrato-selo">
           <b>OAB/MA 19.117</b>

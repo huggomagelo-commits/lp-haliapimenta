@@ -16,7 +16,8 @@ No ar em **https://lp-haliapimenta.vercel.app** · repositório
 | `termos-de-uso.html` | Termos de Uso |
 | `vercel.json` | Cache e headers de segurança |
 | `img/logo.png` | Brasão MP — header, rodapé e favicon |
-| `img/halia.jpg` | Retrato da Dra. Halia — seção "A advogada" |
+| `img/halia.jpg` | Retrato de estúdio da Dra. Halia, 960×1200 — seção "A advogada" |
+| `img/caso-1.jpg` | Carta de concessão real, dados pessoais tarjados — hero |
 
 A documentação de projeto (`ESTRUTURA.md`, `COPY.md`, `DADOS-CLIENTE.md`, `DESIGN.md`) fica fora
 do repositório por conter dados do cliente — está apenas na pasta local.
@@ -67,7 +68,7 @@ Hero .................. texto + CTA + 2 destaques  |  cartão da carta de conces
 Números ............... faixa escura: 120 dias · 5 anos · 100% online · < 1 min (contam ao aparecer)
 Quem tem direito ...... 6 cartões com ícone
 O benefício ........... 2 cartões (CLT + contribuinte individual) ligados por "+" + ressalva
-Relatos ............... 4 depoimentos reais como mensagens de WhatsApp, em faixa contínua
+Relatos ............... 7 depoimentos reais (4 do WhatsApp, 3 do Google) como mensagens, em faixa contínua
 Dúvida + base legal ... bloco escuro: "Isso é legal?" + cartão com arts. 71–73, 15 e 103
 Como funciona ......... 4 compromissos com ícone + 4 etapas ligadas por linha
 Verificação ........... 1ª pergunta do quiz na própria página
@@ -94,13 +95,21 @@ O menu do header funciona também como **sitelinks** nos anúncios.
 
 ### Carta de concessão no hero
 
-O cartão do hero mostra hoje um **documento ilustrativo** (linhas que se "escrevem" e um selo de
-check), com a legenda "A resposta que você procura". Ele não afirma caso nenhum.
+O cartão do hero mostra uma **carta de concessão real** (`img/caso-1.jpg`, 900×1125). Com a
+`<img>` presente, o CSS mostra o selo **"Caso real"** e a legenda "Carta de concessão emitida…
+Dados pessoais da cliente ocultos". Sem a imagem, o cartão volta ao documento ilustrativo e não
+afirma caso nenhum.
 
-Quando a cliente enviar uma carta real (com nome, CPF e número do benefício tarjados, e
-autorização da segurada), salve como `img/caso-1.webp` e descomente a `<img>` indicada no
-`index.html`. O CSS detecta a imagem e troca sozinho: entra o selo **"Caso real"** e a legenda
-"Carta de concessão emitida".
+**Como a imagem foi gerada (repetir assim em cartas novas):**
+
+1. Só a **página 1** do PDF. A página 2 tem QR code e código de autenticidade, que permitem a
+   qualquer pessoa baixar o documento original no Meu INSS — nunca publicar.
+2. Página renderizada em PNG pelo renderizador de PDF do próprio Windows (WinRT
+   `Windows.Data.Pdf`), sem enviar o arquivo a nenhum serviço.
+3. **Tarjas sólidas** (pixels substituídos, não desfoque) sobre: nome da titular, CPF, número
+   do benefício, banco/agência e endereço da agência. Ficam visíveis: valor, datas, espécie.
+4. Recorte 4:5 e exportação como JPEG novo, sem metadados (conferido: sem Exif/XMP).
+5. O PDF original não entra no repositório.
 
 ---
 
@@ -370,7 +379,6 @@ com `fbq` simulado, sem enviar nada ao Meta) · páginas legais com o visual da 
 | 2 | Conferir nomes de campanha (aparecem na mensagem do WhatsApp) | 🟡 |
 | 3 | Confirmar horário de atendimento (assumido seg–sex, 8h–18h) | 🟡 |
 | 4 | E-mail profissional — opcional; hoje o canal de contato e da LGPD é o WhatsApp | 🟡 |
-| 5 | Foto de estúdio da Dra. Halia (a atual é de evento, com crachá) | 🟡 |
 | 6 | Logo em vetor (SVG) — a atual é PNG extraído de um post | 🟡 |
 | 7 | Leitura final da Política e dos Termos pela própria advogada | 🟡 |
 
