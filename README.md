@@ -316,16 +316,35 @@ grava e monta o painel sozinho.
 
 Código em `apps-script/Codigo.gs`, com as instruções de instalação no topo do arquivo.
 
+### Já provisionado
+
+A planilha, o projeto do Apps Script e a implantação **já existem**, na conta
+`huggo@suntechmidia.com.br`:
+
+- Planilha: "LP Halia - Leads e qualificacao" (abas Painel, Leads, Sessoes, Eventos)
+- Projeto: "LP Halia - recebedor de eventos", vinculado a ela
+- Implantação: Versão 1, App da Web, acesso "Qualquer pessoa"
+
 ### Ligar
 
 ```js
 // script.js
 planilha: {
-  url:   "https://script.google.com/macros/s/.../exec",
-  token: "a-mesma-frase-do-SEGREDO",
+  url:   "<URL /exec da implantacao>",
+  token: "<mesmo valor de SEGREDO no Codigo.gs>",
   nivel: "respostas"
 }
 ```
+
+**A URL e o token não ficam neste repositório.** Ele é público, e enquanto a
+coleta não estiver ligada quem achasse os dois conseguiria encher a planilha de
+leads falsos. Para recuperá-los: no editor do Apps Script, **Implantar >
+Gerenciar implantações** dá a URL, e o `SEGREDO` está no topo do `Codigo.gs`.
+
+Quando a coleta for ligada o token passa a ficar visível no JavaScript da
+página de qualquer forma — ele nunca foi segredo de verdade, só uma tranca
+contra robô que tropece na URL. O que muda é que aí a exposição é uma decisão
+tomada, e não um vazamento antecipado.
 
 Sem `url` preenchida nada é enviado e a LP funciona exatamente como antes. O envio também exige
 consentimento de cookies: quem recusa ou ignora o banner não gera linha nenhuma.

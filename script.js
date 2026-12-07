@@ -339,6 +339,9 @@ var PLANILHA = (function () {
 
   function registrar(nome, p) {
     if (!ativo()) return;
+    /* Zera a cada nova verificação: senão quem cai numa tela de saída, clica
+       em "Refazer" e qualifica fica com o motivo antigo colado na linha. */
+    if (nome === "quiz_start" || nome === "quiz_restart") ultimoMotivo = "";
     if (nome === "unqualified" && p && p.motivo) ultimoMotivo = p.motivo;
     fila.push(montar(nome, p || {}));
     if (AGORA[nome]) return enviar();
