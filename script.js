@@ -176,14 +176,13 @@ function track(nome, params, soDataLayer) {
   var pm = {};
   PERMITIDOS.forEach(function (k) { if (p[k] !== undefined) pm[k] = p[k]; });
 
-  /* Lead só quando a pessoa efetivamente sai para o WhatsApp — inclusive pelo
-     atalho "prefiro falar direto", que também é lead. Chegar na tela de
-     resultado (qualified) não dispara Lead: muita gente para ali. */
-  var PADRAO = {
-    whatsapp_click:  "Lead",
-    whatsapp_bypass: "Lead",
-    quiz_start:      "ViewContent"
-  };
+  /* Lead apenas quando quem terminou o quiz sai para o WhatsApp (origem "quiz").
+     Ficam de fora: whatsapp_bypass (atalho "prefiro falar direto", que chega ao
+     WhatsApp sem qualificação), whatsapp_click do rodapé e do corpo da página, e a
+     tela de resultado (qualified), onde parte das pessoas para sem clicar. Os
+     três seguem registrados como evento custom no Pixel e no dataLayer. */
+  var PADRAO = { quiz_start: "ViewContent" };
+  if (nome === "whatsapp_click" && p.origem === "quiz") fbq("track", "Lead", pm);
   if (PADRAO[nome]) fbq("track", PADRAO[nome], pm);
   fbq("trackCustom", nome, pm);
 }

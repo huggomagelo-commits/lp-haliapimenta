@@ -276,11 +276,25 @@ Todos levam também `utm_source`, `utm_campaign` e `utm_content`.
 
 ### Eventos padrão do Meta
 
-`whatsapp_click → Lead` · `whatsapp_bypass → Lead` · `quiz_start → ViewContent`
+`whatsapp_click` com `origem: "quiz"` → **`Lead`** · `quiz_start` → `ViewContent`
 
-**Otimize as campanhas para `Lead`**, não para PageView. O `Lead` dispara só quando a pessoa sai
-para o WhatsApp. Chegar na tela de resultado (`qualified`) não dispara Lead: parte das pessoas
-para ali sem clicar.
+**Otimize as campanhas para `Lead`**, não para PageView. O `Lead` dispara só quando quem
+terminou o quiz sai para o WhatsApp — o único clique que chega já qualificado (gestante ou
+dentro do prazo, com vínculo), e por isso o único sinal que vale ensinar ao Meta.
+
+Ficam de fora do `Lead`, de propósito:
+
+| Não conta como Lead | Por quê |
+|---|---|
+| `whatsapp_bypass` (atalho "prefiro falar direto") | Chega ao WhatsApp sem nenhuma qualificação. Junto com o lead do quiz, faria o Meta buscar quem pula etapas. |
+| `whatsapp_click` com `origem: "rodape"` ou `"pagina"` | Mesmo problema: clique solto, sem caso levantado. |
+| `qualified` (chegar na tela de resultado) | Parte das pessoas para ali sem clicar. |
+
+Os três continuam registrados como evento custom no Pixel e no `dataLayer` — dá para ler,
+comparar e criar público com eles. Só não entram na coluna de conversão que otimiza a entrega.
+
+**Se o volume de `Lead` ficar abaixo de ~50/semana**, o Meta não sai da fase de aprendizado.
+Nesse caso otimize para `ViewContent` (abertura do quiz) e use `Lead` como leitura, não como alvo.
 
 ### ⚠️ Consentimento vs. volume de eventos
 
