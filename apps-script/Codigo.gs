@@ -62,6 +62,7 @@ var RETENCAO_SESSOES_DIAS = 365;
 var ABA_EVENTOS = 'Eventos';
 var ABA_SESSOES = 'Sessoes';
 var ABA_PAINEL  = 'Painel';
+var ABA_LEADS   = 'Leads';
 
 var CAB_EVENTOS = [
   'Quando', 'Código', 'Evento', 'Etapa', 'Progresso', 'Origem do clique',
@@ -322,6 +323,42 @@ function registrarFalha(err, corpo) {
 }
 
 /* ========================================================================
+   Separador de argumentos das fórmulas
+   ======================================================================== */
+
+/* Planilha em pt-BR usa ";" para separar argumentos; em en-US usa ",". Uma
+   fórmula escrita com o separador errado entra como #ERROR!, e só as de um
+   argumento só escapam. Em vez de adivinhar pela localidade (são dezenas, e a
+   regra não é óbvia), escrevemos "=SUM(1,2)" numa aba descartável e vemos se
+   o Sheets devolve 3. Resposta empírica, vale para qualquer idioma.
+
+   As fórmulas deste arquivo usam "|" onde vai o separador, e passam por fx()
+   antes de serem gravadas. Dentro das strings de QUERY a vírgula é literal e
+   precisa continuar vírgula — por isso o marcador, e não um replace geral. */
+
+var _SEP = null;
+
+function sep(ss) {
+  if (_SEP) return _SEP;
+  var nome = '__sep__' + Date.now();
+  var aba = ss.insertSheet(nome);
+  try {
+    aba.getRange('A1').setFormula('=SUM(1,2)');
+    SpreadsheetApp.flush();
+    _SEP = aba.getRange('A1').getValue() === 3 ? ',' : ';';
+  } catch (e) {
+    _SEP = ';';
+  } finally {
+    ss.deleteSheet(aba);
+  }
+  return _SEP;
+}
+
+function fx(ss, formula) {
+  return formula.replace(/\|/g, sep(ss));
+}
+
+/* ========================================================================
    Instalação
    ======================================================================== */
 
@@ -359,6 +396,7 @@ function configurar() {
   se.getRange(2, S.status, se.getMaxRows() - 1, 1).setDataValidation(regra);
 
   montarPainel(ss);
+  montarLeads(ss);
   criarGatilhoLimpeza();
   removerAbaPadrao(ss);
 
@@ -367,7 +405,7 @@ function configurar() {
   try {
     SpreadsheetApp.getUi().alert(
       'Pronto.\n\n' +
-      'Abas: Painel, Sessoes, Eventos.\n' +
+      'Abas: Painel, Leads, Sessoes, Eventos.\n' +
       'Limpeza automática: eventos com mais de ' + RETENCAO_EVENTOS_DIAS +
       ' dias e sessões sem Status com mais de ' + RETENCAO_SESSOES_DIAS + ' dias.\n\n' +
       (SEGREDO === 'TROQUE-ESTE-VALOR'
@@ -420,39 +458,41 @@ function montarPainel(ss) {
   var linhas = [
     ['CHEGADA DOS LEADS', ''],
     ['Visitas', '=COUNTA(' + T + '$C$2:$C)'],
-    ['Abriram a verificação', '=COUNTA(' + desf + ')-COUNTIF(' + desf + ',"Só visitou")'],
-    ['Chegaram ao resultado', '=COUNTIF(' + desf + ',"Chegou ao resultado")'],
-    ['Caíram em tela de saída', '=COUNTIF(' + desf + ',"Tela de saída")'],
-    ['Abandonaram no meio', '=COUNTIF(' + desf + ',"Abandonou*")'],
-    ['Clicaram no WhatsApp', '=COUNTA(' + wpp + ')-COUNTIF(' + wpp + ',"Não")'],
+    ['Abriram a verifica\u00e7\u00e3o', '=COUNTA(' + desf + ')-COUNTIF(' + desf + '|"S\u00f3 visitou")'],
+    ['Chegaram ao resultado', '=COUNTIF(' + desf + '|"Chegou ao resultado")'],
+    ['Ca\u00edram em tela de sa\u00edda', '=COUNTIF(' + desf + '|"Tela de sa\u00edda")'],
+    ['Abandonaram no meio', '=COUNTIF(' + desf + '|"Abandonou*")'],
+    ['Clicaram no WhatsApp', '=COUNTA(' + wpp + ')-COUNTIF(' + wpp + '|"N\u00e3o")'],
     ['', ''],
     ['TAXAS', ''],
-    ['Visita → abriu a verificação', '=IFERROR(B3/B2,0)'],
-    ['Abriu → chegou ao resultado', '=IFERROR(B4/B3,0)'],
-    ['Resultado → clicou no WhatsApp', '=IFERROR(COUNTIFS(' + desf + ',"Chegou ao resultado",' + wpp + ',"Pelo quiz")/B4,0)'],
-    ['Visita → clicou no WhatsApp', '=IFERROR(B7/B2,0)'],
+    ['Visita \u2192 abriu a verifica\u00e7\u00e3o', '=IFERROR(B3/B2|0)'],
+    ['Abriu \u2192 chegou ao resultado', '=IFERROR(B4/B3|0)'],
+    ['Resultado \u2192 clicou no WhatsApp', '=IFERROR(COUNTIFS(' + desf + '|"Chegou ao resultado"|' + wpp + '|"Pelo quiz")/B4|0)'],
+    ['Visita \u2192 clicou no WhatsApp', '=IFERROR(B7/B2|0)'],
     ['', ''],
     ['ONDE O FUNIL VAZA', 'Pararam ali'],
-    ['Abriu e não respondeu nada', '=COUNTIF(' + desf + ',"Abriu o quiz")'],
-    ['Parou na etapa 1 (bebê / gravidez)', '=COUNTIF(' + desf + ',"Abandonou na etapa 1")'],
-    ['Parou na etapa 2 (vínculo)', '=COUNTIF(' + desf + ',"Abandonou na etapa 2")'],
-    ['Parou na etapa 3 (prazo / INSS)', '=COUNTIF(' + desf + ',"Abandonou na etapa 3")'],
-    ['Parou na etapa 4 (carta)', '=COUNTIF(' + desf + ',"Abandonou na etapa 4")'],
+    ['Abriu e n\u00e3o respondeu nada', '=COUNTIF(' + desf + '|"Abriu o quiz")'],
+    ['Parou na etapa 1 (beb\u00ea / gravidez)', '=COUNTIF(' + desf + '|"Abandonou na etapa 1")'],
+    ['Parou na etapa 2 (v\u00ednculo)', '=COUNTIF(' + desf + '|"Abandonou na etapa 2")'],
+    ['Parou na etapa 3 (prazo / INSS)', '=COUNTIF(' + desf + '|"Abandonou na etapa 3")'],
+    ['Parou na etapa 4 (carta)', '=COUNTIF(' + desf + '|"Abandonou na etapa 4")'],
     ['', ''],
     ['COMO CHEGARAM AO WHATSAPP', ''],
-    ['Pelo quiz (qualificadas)', '=COUNTIF(' + wpp + ',"Pelo quiz")'],
-    ['Pelo atalho "prefiro falar direto"', '=COUNTIF(' + wpp + ',"Atalho")'],
-    ['Pelo rodapé', '=COUNTIF(' + wpp + ',"Rodapé")'],
-    ['Atalho sobre o total de cliques', '=IFERROR(B24/B7,0)'],
+    ['Pelo quiz (qualificadas)', '=COUNTIF(' + wpp + '|"Pelo quiz")'],
+    ['Pelo atalho "prefiro falar direto"', '=COUNTIF(' + wpp + '|"Atalho")'],
+    ['Pelo rodap\u00e9', '=COUNTIF(' + wpp + '|"Rodap\u00e9")'],
+    ['Atalho sobre o total de cliques', '=IFERROR(B24/B7|0)'],
     ['', ''],
-    ['DESFECHO REAL (coluna Status, à mão)', ''],
-    ['Respondeu no WhatsApp', '=COUNTIF(' + stat + ',"Respondeu")+COUNTIF(' + stat + ',"Qualificada")+COUNTIF(' + stat + ',"Contratou")'],
-    ['Qualificada', '=COUNTIF(' + stat + ',"Qualificada")'],
-    ['Contratou', '=COUNTIF(' + stat + ',"Contratou")'],
-    ['Não tem direito', '=COUNTIF(' + stat + ',"Não tem direito")'],
-    ['Clique → resposta', '=IFERROR(B29/B7,0)'],
-    ['Clique → contratação', '=IFERROR(B31/B7,0)']
-  ];
+    ['DESFECHO REAL (coluna Status, \u00e0 m\u00e3o)', ''],
+    ['Respondeu no WhatsApp', '=COUNTIF(' + stat + '|"Respondeu")+COUNTIF(' + stat + '|"Qualificada")+COUNTIF(' + stat + '|"Contratou")'],
+    ['Qualificada', '=COUNTIF(' + stat + '|"Qualificada")'],
+    ['Contratou', '=COUNTIF(' + stat + '|"Contratou")'],
+    ['N\u00e3o tem direito', '=COUNTIF(' + stat + '|"N\u00e3o tem direito")'],
+    ['Clique \u2192 resposta', '=IFERROR(B29/B7|0)'],
+    ['Clique \u2192 contrata\u00e7\u00e3o', '=IFERROR(B31/B7|0)']
+  ].map(function (par) {
+    return [par[0], par[1] ? fx(ss, par[1]) : ''];
+  });
 
   p.getRange(1, 1, linhas.length, 2).setValues(linhas);
 
@@ -467,61 +507,93 @@ function montarPainel(ss) {
   p.setColumnWidth(1, 300);
   p.setColumnWidth(2, 90);
 
-  quadro(p, 'D1', 'POR CAMPANHA', 3,
-    '=IFERROR(QUERY(' + T + 'D2:E,' +
+  quadro(ss, p, 'D1', 'POR CAMPANHA', 3,
+    '=IFERROR(QUERY(' + T + 'D2:E|' +
     '"select Col1, Col2, count(Col1) where Col1 is not null ' +
     'group by Col1, Col2 order by count(Col1) desc ' +
-    'label Col1 \'Origem\', Col2 \'Campanha\', count(Col1) \'Visitas\'",0),"sem dados")');
+    'label Col1 \'Origem\', Col2 \'Campanha\', count(Col1) \'Visitas\'"|0)|"sem dados")');
 
-  quadro(p, 'H1', 'QUALIFICAÇÃO — VÍNCULO', 2,
-    '=IFERROR(QUERY(' + T + 'O2:O,' +
+  quadro(ss, p, 'H1', 'QUALIFICA\u00c7\u00c3O \u2014 V\u00cdNCULO', 2,
+    '=IFERROR(QUERY(' + T + 'O2:O|' +
     '"select Col1, count(Col1) where Col1 is not null ' +
     'group by Col1 order by count(Col1) desc ' +
-    'label Col1 \'Vínculo\', count(Col1) \'Leads\'",0),"sem dados")');
+    'label Col1 \'V\u00ednculo\', count(Col1) \'Leads\'"|0)|"sem dados")');
 
-  quadro(p, 'K1', 'SITUAÇÃO', 2,
-    '=IFERROR(QUERY(' + T + 'N2:N,' +
+  quadro(ss, p, 'K1', 'SITUA\u00c7\u00c3O', 2,
+    '=IFERROR(QUERY(' + T + 'N2:N|' +
     '"select Col1, count(Col1) where Col1 is not null ' +
     'group by Col1 order by count(Col1) desc ' +
-    'label Col1 \'Situação\', count(Col1) \'Leads\'",0),"sem dados")');
+    'label Col1 \'Situa\u00e7\u00e3o\', count(Col1) \'Leads\'"|0)|"sem dados")');
 
-  quadro(p, 'N1', 'POR QUE FORAM DESQUALIFICADAS', 2,
-    '=IFERROR(QUERY(' + T + 'S2:S,' +
+  quadro(ss, p, 'N1', 'POR QUE FORAM DESQUALIFICADAS', 2,
+    '=IFERROR(QUERY(' + T + 'S2:S|' +
     '"select Col1, count(Col1) where Col1 is not null ' +
     'group by Col1 order by count(Col1) desc ' +
-    'label Col1 \'Motivo da saída\', count(Col1) \'Leads\'",0),"sem dados")');
+    'label Col1 \'Motivo da sa\u00edda\', count(Col1) \'Leads\'"|0)|"sem dados")');
 
   [4, 8, 11, 14].forEach(function (c) { p.setColumnWidth(c, 170); });
   p.setColumnWidth(5, 190);
 
-  /* Longe dos quadros acima, que crescem. */
-  quadro(p, 'D40', 'ÚLTIMAS 20 SESSÕES', 8,
-    '=IFERROR(QUERY(' + T + 'A2:U,' +
-    '"select Col3, Col1, Col4, Col14, Col15, Col11, Col12, Col20 ' +
-    'where Col3 is not null order by Col1 desc limit 20 ' +
-    'label Col3 \'Código\', Col1 \'Quando\', Col4 \'Origem\', ' +
-    'Col14 \'Situação\', Col15 \'Vínculo\', Col11 \'Desfecho\', ' +
-    'Col12 \'WhatsApp\', Col20 \'Status\'",0),"sem dados")');
-
-  p.getRange('D36').setValue(
-    'O "Código" é o mesmo que aparece no fim da mensagem de WhatsApp que a ' +
-    'pessoa envia. É por ele que se liga a linha daqui à conversa real. ' +
-    'Preenchendo a coluna Status, na aba Sessoes, o bloco DESFECHO REAL sai ' +
-    'do zero — e aí dá para comparar o que a verificação previu com o que ' +
-    'de fato aconteceu.'
+  p.getRange('D20').setValue(
+    'Lead por lead, com as respostas de cada um: aba LEADS.'
+  ).setFontWeight('bold');
+  p.getRange('D21').setValue(
+    'O "C\u00f3digo" \u00e9 o mesmo que aparece no fim da mensagem de WhatsApp que a ' +
+    'pessoa envia. \u00c9 por ele que se liga a linha daqui \u00e0 conversa real. ' +
+    'Preenchendo a coluna Status, na aba Sessoes, o bloco DESFECHO REAL sai do ' +
+    'zero \u2014 e a\u00ed d\u00e1 para comparar o que a verifica\u00e7\u00e3o previu com o que de ' +
+    'fato aconteceu.'
   ).setWrap(true).setFontColor('#55524C');
-  p.getRange('D36:K38').merge();
+  p.getRange('D21:K23').merge();
 
   p.setFrozenRows(1);
 }
 
-function quadro(p, celula, titulo, largura, formula) {
+/* Uma linha por lead, com as respostas lado a lado. É a aba de leitura: sai
+   de fórmula, então atualiza sozinha, mas não aceita digitação. O que se
+   escreve à mão (Status, Observações) vai na aba Sessoes e reaparece aqui.
+
+   Filtra por "Etapa máxima não vazia": quem só passou pela página sem abrir a
+   verificação não é lead e só faria volume. */
+function montarLeads(ss) {
+  var l = ss.getSheetByName(ABA_LEADS);
+  if (l) ss.deleteSheet(l);
+  l = ss.insertSheet(ABA_LEADS, 1);
+
+  l.getRange('A1').setFormula(fx(ss,
+    '=IFERROR(QUERY(Sessoes!A2:U|' +
+    '"select Col3, Col1, Col14, Col15, Col16, Col17, Col18, Col19, ' +
+    'Col11, Col12, Col13, Col4, Col5, Col20, Col21 ' +
+    'where Col9 is not null ' +
+    'order by Col1 desc ' +
+    'label Col3 \'C\u00f3digo\', Col1 \'Quando\', Col14 \'Situa\u00e7\u00e3o\', ' +
+    'Col15 \'V\u00ednculo\', Col16 \'Parto previsto\', Col17 \'Recebeu do INSS\', ' +
+    'Col18 \'Carta de negativa\', Col19 \'Motivo da sa\u00edda\', ' +
+    'Col11 \'Desfecho\', Col12 \'WhatsApp\', Col13 \'Min. at\u00e9 o clique\', ' +
+    'Col4 \'Origem\', Col5 \'Campanha\', Col20 \'Status\', ' +
+    'Col21 \'Observa\u00e7\u00f5es\'"|0)|"Nenhum lead ainda. A primeira pessoa que abrir ' +
+    'a verifica\u00e7\u00e3o aparece aqui.")'));
+
+  l.getRange(1, 1, 1, 15)
+   .setFontWeight('bold').setBackground('#1C1C20').setFontColor('#FFFFFF');
+  l.setFrozenRows(1);
+  l.setFrozenColumns(2);
+
+  l.setColumnWidth(1, 80);
+  l.setColumnWidth(2, 130);
+  [3, 4, 5, 6, 7, 8].forEach(function (c) { l.setColumnWidth(c, 150); });
+  l.setColumnWidth(9, 165);
+  l.setColumnWidth(15, 260);
+  l.getRange('B:B').setNumberFormat('dd/mm/yyyy hh:mm');
+}
+
+function quadro(ss, p, celula, titulo, largura, formula) {
   var r = p.getRange(celula);
   var l = r.getRow(), c = r.getColumn();
   p.getRange(l, c, 1, largura)
    .setBackground('#1C1C20').setFontColor('#FFFFFF').setFontWeight('bold');
   p.getRange(l, c).setValue(titulo);
-  p.getRange(l + 1, c).setFormula(formula);
+  p.getRange(l + 1, c).setFormula(fx(ss, formula));
   p.getRange(l + 1, c, 1, largura).setFontWeight('bold');
 }
 
