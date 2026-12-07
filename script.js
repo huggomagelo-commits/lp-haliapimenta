@@ -251,6 +251,8 @@ var PLANILHA = (function () {
     if (r.parto)   saida.parto    = r.parto;
     if (r.inss)    saida.inss     = r.inss;
     if (r.carta)   saida.carta    = r.carta;
+    if (r.nome)    saida.nome     = r.nome;
+    if (r.fone)    saida.fone     = r.fone;
     if (ultimoMotivo) saida.motivo = ultimoMotivo;
 
     for (var k in saida) return saida;  /* vazio não vale envio */
@@ -576,7 +578,7 @@ var TELAS = {
     Q.resp.parto = { mes: "neste mês", "1a3": "em 1 a 3 meses",
                      mais3: "em mais de 3 meses", naosei: "ainda não sei" }[v];
     Q.resp.urgente = (v === "mes");
-    ir("analisando");
+    ir("contato");
   },
 
   inss: function () {
@@ -596,7 +598,7 @@ var TELAS = {
     track("quiz_step", { etapa: 3, pergunta: "inss", resposta: v });
     Q.resp.inss = { nao: "ainda não pedi", negado: "pedi e foi negado",
                     analise: "pedi e está em análise" }[v];
-    ir(v === "negado" ? "carta" : "analisando");
+    ir(v === "negado" ? "carta" : "contato");
   },
 
   /* Só para quem foi negado: define se dá para ler o motivo já na primeira conversa. */
@@ -618,7 +620,37 @@ var TELAS = {
     Q.resp.carta = { sim: "tenho a carta em mãos",
                      acesso: "consigo acessar pelo Meu INSS",
                      nao: "não tenho a carta" }[v];
-    ir("analisando");
+    ir("contato");
+  },
+
+  /* Último passo antes do resultado. Fica aqui, e não depois, porque o
+     resultado é a moeda de troca: quem respondeu quatro perguntas e está a um
+     clique de saber se tem direito preenche. Depois do resultado, não.
+
+     É também onde mora o consentimento específico da LGPD art. 11, I: a partir
+     daqui o registro deixa de ser pseudonimizado e passa a identificar a
+     pessoa. O botão é o ato afirmativo, e a finalidade está escrita nele. */
+  contato: function () {
+    Q.ultimoPasso = 5;
+    pintar(
+      '<p class="sq-passo">Quase l\u00e1</p>' +
+      '<h3 class="sq-pergunta" id="sqTitulo">Para onde enviamos a sua an\u00e1lise?</h3>' +
+      '<p class="sq-ajuda">Quem responde \u00e9 a equipe da Dra. Halia, pelo WhatsApp. ' +
+      'Sem robô e sem ligação de telemarketing.</p>' +
+      '<div class="sq-form">' +
+        '<label class="sq-campo" for="sqNome">Seu nome</label>' +
+        '<input class="sq-input" type="text" id="sqNome" autocomplete="given-name" ' +
+          'placeholder="Como quer ser chamada" maxlength="60">' +
+        '<label class="sq-campo" for="sqFone">Seu WhatsApp</label>' +
+        '<input class="sq-input" type="tel" id="sqFone" inputmode="numeric" ' +
+          'autocomplete="tel-national" placeholder="(00) 00000-0000" maxlength="16">' +
+        '<p class="sq-erro" id="sqErro" role="alert" hidden></p>' +
+        '<button type="button" class="btn btn-grande" data-contato>Ver minha an\u00e1lise</button>' +
+        '<p class="sq-consent">Ao continuar, voc\u00ea autoriza a equipe da Dra. Halia a ' +
+        'usar o seu contato e as suas respostas para analisar o seu caso e falar com ' +
+        'voc\u00ea. <a href="politica-privacidade.html" target="_blank" rel="noopener">' +
+        'Como tratamos seus dados</a>.</p>' +
+      '</div>' + botaoVoltar(), 90);
   },
 
   /* Tela de análise: os itens abaixo descrevem a checagem que realmente é feita
@@ -660,7 +692,7 @@ var TELAS = {
       urgente: Q.resp.urgente ? 1 : 0
     });
 
-    var t = "Olá! Vim pelo site e fiz a verificação.\n\n";
+    var t = "Olá! Aqui é " + (Q.resp.nome || "") + ". Vim pelo site e fiz a verificação.\n\n";
     t += (g ? "Situação: " : "Bebê: ") + Q.resp.bebe + "\n";
     t += (g ? "Trabalho hoje: " : "Na época: ") + Q.resp.vinculo + "\n";
     if (g && Q.resp.parto) t += "Parto previsto: " + Q.resp.parto + "\n";
@@ -754,6 +786,54 @@ function horario() {
     : "Fora do horário de atendimento. Pode mandar agora, a equipe responde no próximo dia útil, a partir das 8h.";
 }
 
+/* O nome e o telefone NUNCA entram em track(): o dataLayer sai para o GTM e o
+   Pixel, e dado identificado somado a dado de saúde é exatamente o que o Meta
+   restringe e o que a Política promete não enviar. Eles vão só para Q.resp, de
+   onde a planilha os lê. */
+function enviarContato() {
+  var cNome = document.getElementById("sqNome");
+  var cFone = document.getElementById("sqFone");
+  var erro  = document.getElementById("sqErro");
+  if (!cNome || !cFone) return;
+
+  var nome = (cNome.value || "").trim().replace(/\s+/g, " ");
+  var fone = (cFone.value || "").replace(/\D/g, "");
+
+  function falhar(campo, msg) {
+    if (erro) { erro.textContent = msg; erro.hidden = false; }
+    campo.classList.add("erro");
+    campo.focus();
+  }
+  if (erro) erro.hidden = true;
+  cNome.classList.remove("erro");
+  cFone.classList.remove("erro");
+
+  if (nome.length < 2) return falhar(cNome, "Escreva o seu nome.");
+  if (fone.length < 10 || fone.length > 11) {
+    return falhar(cFone, "Digite o WhatsApp com DDD, s\u00f3 n\u00fameros.");
+  }
+  /* DDD brasileiro começa em 11. Celular de 11 dígitos tem 9 depois do DDD. */
+  if (parseInt(fone.slice(0, 2), 10) < 11) return falhar(cFone, "Confira o DDD.");
+  if (fone.length === 11 && fone.charAt(2) !== "9") {
+    return falhar(cFone, "Confira o n\u00famero: falta ou sobra um d\u00edgito.");
+  }
+
+  Q.resp.nome = nome;
+  Q.resp.fone = fone;
+  track("quiz_step", { etapa: 5, pergunta: "contato" });
+  ir("analisando");
+}
+
+/* (11) 98765-4321 — formata enquanto digita, sem atrapalhar o apagar. */
+function mascaraFone(campo) {
+  var d = (campo.value || "").replace(/\D/g, "").slice(0, 11);
+  var fmt = d;
+  if (d.length > 2)  fmt = "(" + d.slice(0, 2) + ") " + d.slice(2);
+  if (d.length > 6)  fmt = "(" + d.slice(0, 2) + ") " + d.slice(2, d.length > 10 ? 7 : 6) +
+                           "-" + d.slice(d.length > 10 ? 7 : 6);
+  campo.value = fmt;
+}
+
 function ir(tela, valor) {
   if (!TELAS[tela]) return;
   if (tela.indexOf("r_") !== 0) Q.pilha.push(tela);
@@ -796,6 +876,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var op = alvo.closest(".sq-op");
     if (op) { return ir(op.getAttribute("data-ir"), op.getAttribute("data-v")); }
 
+    if (alvo.closest("[data-contato]"))   return enviarContato();
     if (alvo.closest("[data-voltar]"))    return voltar();
     if (alvo.closest("[data-reiniciar]")) {
       track("quiz_restart", { etapa: Q.ultimoPasso });
@@ -817,6 +898,18 @@ document.addEventListener("DOMContentLoaded", function () {
 
     var wa = alvo.closest('a[href*="wa.me"]');
     if (wa) return track("whatsapp_click", { origem: wa.closest("footer") ? "rodape" : "pagina" });
+  });
+
+  /* pintar() troca o innerHTML a cada tela, então o listener vai no contêiner
+     que não é recriado, e não no campo. */
+  corpo.addEventListener("input", function (e) {
+    if (e.target && e.target.id === "sqFone") mascaraFone(e.target);
+  });
+  corpo.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target && e.target.classList.contains("sq-input")) {
+      e.preventDefault();
+      enviarContato();
+    }
   });
 
   document.getElementById("sqFechar").addEventListener("click", qFechar);

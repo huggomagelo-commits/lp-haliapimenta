@@ -829,6 +829,39 @@ body.modal-aberto .barra-fixa,body.menu-aberto .barra-fixa{transform:translateY(
 .sq-aviso-dados a:hover{color:var(--ouro)}
 
 .sq-opcoes{display:flex;flex-direction:column;gap:9px}
+/* Formulário de contato, última tela antes do resultado. Usa a mesma caixa das
+   opções do quiz para não parecer um formulário de captura colado por cima. */
+.sq-form{display:flex;flex-direction:column;gap:0}
+.sq-campo{
+  font-family:var(--corpo);font-size:13px;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--tinta-3);margin-bottom:7px
+}
+.sq-campo + .sq-input{margin-bottom:18px}
+.sq-input{
+  width:100%;min-height:58px;
+  font-family:var(--corpo);font-size:17px;color:var(--tinta);
+  background:var(--papel-3);border:1px solid var(--linha);border-radius:12px;
+  padding:14px 16px;
+  transition:border-color .2s,box-shadow .2s;
+}
+.sq-input::placeholder{color:var(--tinta-3);opacity:.7}
+.sq-input:focus{
+  outline:none;border-color:var(--ouro);
+  box-shadow:0 0 0 3px rgba(168,136,78,.16)
+}
+.sq-input.erro{border-color:#A33A3A;box-shadow:0 0 0 3px rgba(163,58,58,.12)}
+.sq-erro{
+  font-size:14px;line-height:1.5;color:#A33A3A;
+  margin:-8px 0 16px
+}
+.sq-form .btn{margin-top:4px}
+.sq-consent{
+  font-size:12.5px;line-height:1.55;color:var(--tinta-3);
+  margin:16px 0 0;text-align:center;max-width:42ch;margin-left:auto;margin-right:auto
+}
+.sq-consent a{color:var(--tinta-2);text-underline-offset:2px}
+.sq-consent a:hover{color:var(--ouro)}
+
 .sq-op{
   display:flex;align-items:center;gap:14px;width:100%;min-height:62px;text-align:left;
   font-family:var(--corpo);font-size:16px;line-height:1.4;color:var(--tinta);

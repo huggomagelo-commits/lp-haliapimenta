@@ -71,11 +71,13 @@ var CAB_EVENTOS = [
 ];
 
 var CAB_SESSOES = [
-  'Primeiro acesso', 'Última atividade', 'Código', 'utm_source',
-  'utm_campaign', 'utm_content', 'Dispositivo', 'Abriu o quiz por',
-  'Etapa máxima', 'Progresso máximo', 'Desfecho', 'Clicou no WhatsApp',
-  'Minutos até o clique',
-  /* Respostas da verificação — só chegam no nível "respostas" */
+  'Primeiro acesso', 'Última atividade', 'Código',
+  /* Contato, informado na última tela antes do resultado */
+  'Nome', 'WhatsApp',
+  'utm_source', 'utm_campaign', 'utm_content', 'Dispositivo',
+  'Abriu o quiz por', 'Etapa máxima', 'Progresso máximo', 'Desfecho',
+  'Clicou no WhatsApp', 'Minutos até o clique',
+  /* Respostas da verificação */
   'Situação', 'Vínculo', 'Parto previsto', 'Recebeu do INSS',
   'Carta de negativa', 'Motivo da saída',
   /* Preenchidas à mão pelo escritório */
@@ -85,15 +87,18 @@ var CAB_SESSOES = [
 /* Índices de coluna em Sessoes, 1-based. Mexer aqui exige mexer em
    CAB_SESSOES e nas referências de coluna do Painel. */
 var S = {
-  primeiro: 1, ultima: 2, codigo: 3, source: 4, campaign: 5, content: 6,
-  dispositivo: 7, abriuPor: 8, etapaMax: 9, progressoMax: 10, desfecho: 11,
-  whatsapp: 12, minutos: 13,
-  situacao: 14, vinculo: 15, parto: 16, inss: 17, carta: 18, motivo: 19,
-  status: 20, obs: 21
+  primeiro: 1, ultima: 2, codigo: 3,
+  nome: 4, fone: 5,
+  source: 6, campaign: 7, content: 8, dispositivo: 9, abriuPor: 10,
+  etapaMax: 11, progressoMax: 12, desfecho: 13, whatsapp: 14, minutos: 15,
+  situacao: 16, vinculo: 17, parto: 18, inss: 19, carta: 20, motivo: 21,
+  status: 22, obs: 23
 };
 
 /** Ordem igual à de `resp` no payload que o script.js monta. */
 var CAMPOS_RESP = [
+  ['nome',     S.nome],
+  ['fone',     S.fone],
   ['situacao', S.situacao],
   ['vinculo',  S.vinculo],
   ['parto',    S.parto],
@@ -368,22 +373,30 @@ function configurar() {
   var ev = ss.getSheetByName(ABA_EVENTOS) || criarAba(ss, ABA_EVENTOS, CAB_EVENTOS);
   var se = ss.getSheetByName(ABA_SESSOES) || criarAba(ss, ABA_SESSOES, CAB_SESSOES);
 
+  atualizarCabecalho(ev, CAB_EVENTOS);
+  atualizarCabecalho(se, CAB_SESSOES);
+
   ev.getRange('A:A').setNumberFormat('dd/mm/yyyy hh:mm:ss');
   ev.getRange('E:E').setNumberFormat('0%');
   ev.setColumnWidth(1, 140);
 
   se.getRange('A:B').setNumberFormat('dd/mm/yyyy hh:mm');
-  se.getRange('J:J').setNumberFormat('0%');
-  se.getRange('M:M').setNumberFormat('0.0');
+  se.getRange('L:L').setNumberFormat('0%');
+  se.getRange('O:O').setNumberFormat('0.0');
+  /* Telefone como texto: senão o Sheets come o zero do DDD e vira número. */
+  se.getRange('E:E').setNumberFormat('@');
   se.setColumnWidth(S.primeiro, 130);
   se.setColumnWidth(S.ultima, 130);
+  se.setColumnWidth(S.nome, 170);
+  se.setColumnWidth(S.fone, 150);
   se.setColumnWidth(S.desfecho, 170);
   se.setColumnWidth(S.situacao, 160);
   se.setColumnWidth(S.vinculo, 170);
   se.setColumnWidth(S.obs, 300);
 
-  /* As colunas de resposta ficam visualmente separadas: quem bate o olho na
-     planilha precisa perceber na hora que ali começa dado sensível. */
+  /* Dado identificado e dado sensível ficam visualmente separados: quem bate o
+     olho na planilha precisa perceber na hora onde isso começa. */
+  se.getRange(1, S.nome, 1, 2).setBackground('#7A3B3B');
   se.getRange(1, S.situacao, 1, 6).setBackground('#7A3B3B');
   se.getRange(1, S.status, 1, 2).setBackground('#2F5D50');
 
@@ -415,6 +428,30 @@ function configurar() {
   } catch (e) {
     /* getUi() não existe quando a função roda por gatilho. Não é erro. */
   }
+}
+
+/* Rodar configurar() de novo depois de o esquema mudar precisa reescrever o
+   cabe\u00e7alho: criarAba() s\u00f3 roda quando a aba n\u00e3o existe, ent\u00e3o coluna
+   nova ficaria sem nome e o painel apontaria para c\u00e9lula errada.
+
+   S\u00f3 com a aba vazia. Com dados gravados no esquema antigo, renomear
+   coluna n\u00e3o move o dado: transformaria a planilha numa mentira
+   silenciosa, que \u00e9 pior que um erro barulhento. */
+function atualizarCabecalho(aba, cab) {
+  if (!aba) return;
+
+  if (aba.getLastRow() > 1) {
+    var atual = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0].join('|');
+    if (atual !== cab.join('|')) {
+      throw new Error('A aba "' + aba.getName() + '" tem dados no esquema antigo. ' +
+        'Exporte o que interessa, apague as linhas de dados e rode configurar() de novo.');
+    }
+    return;
+  }
+
+  aba.getRange(1, 1, 1, cab.length).setValues([cab])
+     .setFontWeight('bold').setBackground('#1C1C20').setFontColor('#FFFFFF');
+  aba.setFrozenRows(1);
 }
 
 function criarAba(ss, nome, cabecalho) {
@@ -451,9 +488,9 @@ function montarPainel(ss) {
   p = ss.insertSheet(ABA_PAINEL, 0);
 
   var T    = 'Sessoes!';
-  var desf = T + '$K$2:$K';
-  var wpp  = T + '$L$2:$L';
-  var stat = T + '$T$2:$T';
+  var desf = T + '$M$2:$M';
+  var wpp  = T + '$N$2:$N';
+  var stat = T + '$V$2:$V';
 
   var linhas = [
     ['CHEGADA DOS LEADS', ''],
@@ -508,25 +545,25 @@ function montarPainel(ss) {
   p.setColumnWidth(2, 90);
 
   quadro(ss, p, 'D1', 'POR CAMPANHA', 3,
-    '=IFERROR(QUERY(' + T + 'D2:E|' +
+    '=IFERROR(QUERY(' + T + 'F2:G|' +
     '"select Col1, Col2, count(Col1) where Col1 is not null ' +
     'group by Col1, Col2 order by count(Col1) desc ' +
     'label Col1 \'Origem\', Col2 \'Campanha\', count(Col1) \'Visitas\'"|0)|"sem dados")');
 
   quadro(ss, p, 'H1', 'QUALIFICA\u00c7\u00c3O \u2014 V\u00cdNCULO', 2,
-    '=IFERROR(QUERY(' + T + 'O2:O|' +
+    '=IFERROR(QUERY(' + T + 'Q2:Q|' +
     '"select Col1, count(Col1) where Col1 is not null ' +
     'group by Col1 order by count(Col1) desc ' +
     'label Col1 \'V\u00ednculo\', count(Col1) \'Leads\'"|0)|"sem dados")');
 
   quadro(ss, p, 'K1', 'SITUA\u00c7\u00c3O', 2,
-    '=IFERROR(QUERY(' + T + 'N2:N|' +
+    '=IFERROR(QUERY(' + T + 'P2:P|' +
     '"select Col1, count(Col1) where Col1 is not null ' +
     'group by Col1 order by count(Col1) desc ' +
     'label Col1 \'Situa\u00e7\u00e3o\', count(Col1) \'Leads\'"|0)|"sem dados")');
 
   quadro(ss, p, 'N1', 'POR QUE FORAM DESQUALIFICADAS', 2,
-    '=IFERROR(QUERY(' + T + 'S2:S|' +
+    '=IFERROR(QUERY(' + T + 'U2:U|' +
     '"select Col1, count(Col1) where Col1 is not null ' +
     'group by Col1 order by count(Col1) desc ' +
     'label Col1 \'Motivo da sa\u00edda\', count(Col1) \'Leads\'"|0)|"sem dados")');
@@ -560,31 +597,38 @@ function montarLeads(ss) {
   if (l) ss.deleteSheet(l);
   l = ss.insertSheet(ABA_LEADS, 1);
 
+  /* Nome e WhatsApp primeiro: numa lista de leads é por eles que se procura.
+     O Código vai lá para o fim, porque só serve para casar com a conversa de
+     quem mandou mensagem sem deixar contato aqui. */
   l.getRange('A1').setFormula(fx(ss,
-    '=IFERROR(QUERY(Sessoes!A2:U|' +
-    '"select Col3, Col1, Col14, Col15, Col16, Col17, Col18, Col19, ' +
-    'Col11, Col12, Col13, Col4, Col5, Col20, Col21 ' +
-    'where Col9 is not null ' +
+    '=IFERROR(QUERY(Sessoes!A2:W|' +
+    '"select Col4, Col5, Col1, Col16, Col17, Col18, Col19, Col20, Col21, ' +
+    'Col13, Col14, Col15, Col6, Col7, Col3, Col22, Col23 ' +
+    'where Col11 is not null ' +
     'order by Col1 desc ' +
-    'label Col3 \'C\u00f3digo\', Col1 \'Quando\', Col14 \'Situa\u00e7\u00e3o\', ' +
-    'Col15 \'V\u00ednculo\', Col16 \'Parto previsto\', Col17 \'Recebeu do INSS\', ' +
-    'Col18 \'Carta de negativa\', Col19 \'Motivo da sa\u00edda\', ' +
-    'Col11 \'Desfecho\', Col12 \'WhatsApp\', Col13 \'Min. at\u00e9 o clique\', ' +
-    'Col4 \'Origem\', Col5 \'Campanha\', Col20 \'Status\', ' +
-    'Col21 \'Observa\u00e7\u00f5es\'"|0)|"Nenhum lead ainda. A primeira pessoa que abrir ' +
-    'a verifica\u00e7\u00e3o aparece aqui.")'));
+    'label Col4 \'Nome\', Col5 \'WhatsApp\', Col1 \'Quando\', ' +
+    'Col16 \'Situação\', Col17 \'Vínculo\', Col18 \'Parto previsto\', ' +
+    'Col19 \'Recebeu do INSS\', Col20 \'Carta de negativa\', ' +
+    'Col21 \'Motivo da saída\', Col13 \'Desfecho\', ' +
+    'Col14 \'Clicou no WhatsApp\', Col15 \'Min. até o clique\', ' +
+    'Col6 \'Origem\', Col7 \'Campanha\', Col3 \'Código\', ' +
+    'Col22 \'Status\', Col23 \'Observações\'"|0)|' +
+    '"Nenhum lead ainda. A primeira pessoa que abrir a verificação aparece aqui.")'));
 
-  l.getRange(1, 1, 1, 15)
+  l.getRange(1, 1, 1, 17)
    .setFontWeight('bold').setBackground('#1C1C20').setFontColor('#FFFFFF');
   l.setFrozenRows(1);
   l.setFrozenColumns(2);
 
-  l.setColumnWidth(1, 80);
-  l.setColumnWidth(2, 130);
-  [3, 4, 5, 6, 7, 8].forEach(function (c) { l.setColumnWidth(c, 150); });
-  l.setColumnWidth(9, 165);
-  l.setColumnWidth(15, 260);
-  l.getRange('B:B').setNumberFormat('dd/mm/yyyy hh:mm');
+  l.setColumnWidth(1, 180);   /* Nome */
+  l.setColumnWidth(2, 150);   /* WhatsApp */
+  l.setColumnWidth(3, 130);   /* Quando */
+  [4, 5, 6, 7, 8, 9].forEach(function (c) { l.setColumnWidth(c, 150); });
+  l.setColumnWidth(10, 165);
+  l.setColumnWidth(17, 260);
+  /* Texto, nunca número: senão o Sheets come o zero do DDD. */
+  l.getRange('B:B').setNumberFormat('@');
+  l.getRange('C:C').setNumberFormat('dd/mm/yyyy hh:mm');
 }
 
 function quadro(ss, p, celula, titulo, largura, formula) {
@@ -669,6 +713,8 @@ function testar() {
     utm_campaign: 'instalacao',
     utm_content: '',
     resp: {
+      nome: 'Teste da Silva',
+      fone: '11987654321',
       situacao: 'estou grávida',
       vinculo: 'carteira assinada',
       parto: 'neste mês',
