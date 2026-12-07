@@ -23,7 +23,26 @@ var CFG = {
   /* "consentimento" respeita o banner de cookies (LGPD, coerente com a nossa
      Política). "imediato" dispara o pixel no load — mais eventos, menos
      conformidade. Ver README > Rastreamento. */
-  modoPixel: "consentimento"
+  modoPixel: "consentimento",
+
+  /* Planilha de leads. Sem url preenchida, nada é enviado e a LP funciona
+     exatamente como antes. Ver apps-script/Codigo.gs e README > Planilha. */
+  planilha: {
+    url:   "",   /* URL /exec da implantação do Apps Script */
+    token: "",   /* mesmo valor de SEGREDO no Codigo.gs */
+
+    /* "etapas"    — só em que etapa a pessoa chegou, origem, dispositivo e
+     *               cliques. É o que a Política publicada autoriza no item 3.2.
+     * "respostas" — soma o conteúdo das respostas: gravidez, vínculo, prazo,
+     *               INSS e motivo de saída. Isso é dado pessoal SENSÍVEL
+     *               (LGPD art. 5º, II).
+     *
+     * ⚠ Está em "respostas" a pedido do cliente. A Política publicada hoje
+     *   promete o contrário em três lugares (itens 2 e 6) — enquanto ela não
+     *   for reescrita, há coleta divergente do que a página declara. O texto
+     *   proposto está em POLITICA-AJUSTE-PENDENTE.md, aguardando a Dra. Halia. */
+    nivel: "respostas"
+  }
 };
 
 var REDUZ = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -153,6 +172,196 @@ function carregarPixel() {
   pageViewUmaVez();
 }
 
+/* ------------------------------------------------------------------------
+   Planilha de leads — Google Apps Script
+
+   Por que texto puro e sendBeacon, e não fetch com JSON:
+
+   1. "text/plain" é Content-Type da lista segura do CORS, então o navegador
+      não manda preflight OPTIONS. O Apps Script não responde OPTIONS — com
+      "application/json" o envio morre no preflight. O doPost faz o JSON.parse.
+   2. sendBeacon sobrevive à saída da página. O evento mais importante da LP
+      (whatsapp_click) acontece exatamente quando a aba é abandonada; um fetch
+      comum seria cancelado no meio.
+   ------------------------------------------------------------------------ */
+var PLANILHA = (function () {
+  var CHAVE_SID   = "hl_sid";
+  var CHAVE_SID_T = "hl_sid_t";
+  var CHAVE_CONS  = "mr_cookies";   /* mesma do banner de cookies */
+  var JANELA      = 30 * 60 * 1000; /* 30 min sem atividade = sessão nova */
+
+  /* Sem I, O, S, B, Z, 0, 1, 2, 5 e 8: o código vai na mensagem de WhatsApp e
+     precisa ser ditado por telefone sem confusão. */
+  var ALFABETO = "ACDEFGHJKLMNPQRTUVWXY34679";
+
+  /* Valem envio na hora. O resto espera o lote. */
+  var AGORA = {
+    quiz_start: 1, quiz_complete: 1, qualified: 1, unqualified: 1,
+    quiz_abandon: 1, whatsapp_click: 1, whatsapp_bypass: 1,
+    instagram_redirect: 1, consentimento: 1
+  };
+
+  var fila = [], timer = null;
+
+  /* O motivo da saída vem no evento unqualified, mas pertence à sessão:
+     guardamos para mandar junto com as demais respostas. */
+  var ultimoMotivo = "";
+
+  function consentido() {
+    try { return localStorage.getItem(CHAVE_CONS) === "aceito"; } catch (e) { return false; }
+  }
+
+  function ativo() {
+    return !!(CFG.planilha && CFG.planilha.url) && consentido();
+  }
+
+  function gerar() {
+    var c = "";
+    for (var i = 0; i < 6; i++) c += ALFABETO.charAt(Math.floor(Math.random() * ALFABETO.length));
+    return c;
+  }
+
+  /* O código só nasce depois do consentimento: antes dele não há linha na
+     planilha para ligar, e guardar identificador sem consentimento seria o
+     mesmo problema que o banner existe para resolver. */
+  function codigo() {
+    if (!ativo()) return "";
+    var agora = Date.now(), c = null, t = 0;
+    try {
+      c = localStorage.getItem(CHAVE_SID);
+      t = parseInt(localStorage.getItem(CHAVE_SID_T), 10) || 0;
+    } catch (e) {}
+    if (!c || agora - t > JANELA) c = gerar();
+    try {
+      localStorage.setItem(CHAVE_SID, c);
+      localStorage.setItem(CHAVE_SID_T, String(agora));
+    } catch (e) {}
+    return c;
+  }
+
+  /* As respostas do quiz, no formato de colunas da planilha. Só no nível
+     "respostas"; no nível "etapas" devolve null e nada disso sai do navegador. */
+  function respostas() {
+    if (CFG.planilha.nivel !== "respostas") return null;
+    if (typeof Q === "undefined" || !Q.resp) return null;
+
+    var r = Q.resp, saida = {};
+    if (r.bebe)    saida.situacao = r.bebe;
+    if (r.vinculo) saida.vinculo  = r.vinculo;
+    if (r.parto)   saida.parto    = r.parto;
+    if (r.inss)    saida.inss     = r.inss;
+    if (r.carta)   saida.carta    = r.carta;
+    if (ultimoMotivo) saida.motivo = ultimoMotivo;
+
+    for (var k in saida) return saida;  /* vazio não vale envio */
+    return null;
+  }
+
+  function dispositivo() {
+    var w = window.innerWidth || 0;
+    return w < 768 ? "mobile" : w < 1024 ? "tablet" : "desktop";
+  }
+
+  function origemReferrer() {
+    var r = document.referrer || "";
+    if (!r) return "(direto)";
+    try { return r.split("/")[2] || "(direto)"; } catch (e) { return "(direto)"; }
+  }
+
+  /* Monta o evento no nível configurado. No nível "etapas", resposta, perfil,
+     vínculo, urgência e motivo de saída não entram em lugar nenhum do envio. */
+  function montar(nome, p) {
+    var ev = { e: nome, t: Date.now() };
+
+    if (p.etapa !== undefined)      ev.etapa = p.etapa;
+    else if (p.etapas !== undefined) ev.etapa = p.etapas;
+    if (p.progresso !== undefined)  ev.progresso = p.progresso;
+    if (nome === "qualified" || nome === "quiz_complete") ev.progresso = 100;
+    if (p.origem !== undefined)     ev.origem = p.origem;
+
+    var det = [];
+    if (p.profundidade !== undefined) det.push(p.profundidade + "%");
+    if (p.escolha !== undefined)      det.push(p.escolha);
+    if (nome === "faq_open" && p.pergunta) det.push(p.pergunta);
+
+    if (CFG.planilha.nivel === "respostas") {
+      ["pergunta", "resposta", "perfil", "vinculo", "motivo"].forEach(function (k) {
+        if (p[k] !== undefined && p[k] !== "" && det.indexOf(String(p[k])) === -1) {
+          det.push(k + "=" + p[k]);
+        }
+      });
+      if (p.urgente) det.push("urgente");
+    }
+
+    if (det.length) ev.detalhe = det.join(" · ");
+    return ev;
+  }
+
+  function enviar() {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (!fila.length || !ativo()) return;
+
+    var carga = JSON.stringify({
+      token:        CFG.planilha.token || "",
+      sid:          codigo(),
+      t:            Date.now(),
+      disp:         dispositivo(),
+      ref:          origemReferrer(),
+      utm_source:   UTM.dados.utm_source || "",
+      utm_campaign: UTM.dados.utm_campaign || "",
+      utm_content:  UTM.dados.utm_content || "",
+      resp:         respostas(),
+      eventos:      fila.splice(0, fila.length)
+    });
+
+    var ok = false;
+    try {
+      if (navigator.sendBeacon) {
+        ok = navigator.sendBeacon(
+          CFG.planilha.url,
+          new Blob([carga], { type: "text/plain;charset=UTF-8" })
+        );
+      }
+    } catch (e) {}
+
+    if (!ok) {
+      try {
+        fetch(CFG.planilha.url, {
+          method:   "POST",
+          body:     carga,
+          mode:     "no-cors",
+          keepalive: true,
+          headers:  { "Content-Type": "text/plain;charset=UTF-8" }
+        });
+      } catch (e) {}
+    }
+  }
+
+  function registrar(nome, p) {
+    if (!ativo()) return;
+    if (nome === "unqualified" && p && p.motivo) ultimoMotivo = p.motivo;
+    fila.push(montar(nome, p || {}));
+    if (AGORA[nome]) return enviar();
+    if (!timer) timer = setTimeout(enviar, 4000);
+  }
+
+  /* A aba sendo escondida ou fechada é a última chance de esvaziar a fila. */
+  window.addEventListener("pagehide", enviar);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") enviar();
+  });
+
+  /* Para a página só mostrar o aviso de registro quando o registro realmente
+     estiver acontecendo: com url configurada, nível "respostas" e consentimento
+     dado. Aviso que não corresponde ao que ocorre é pior que aviso nenhum. */
+  function registrando() {
+    return ativo() && CFG.planilha.nivel === "respostas";
+  }
+
+  return { registrar: registrar, codigo: codigo, enviar: enviar,
+           registrando: registrando };
+})();
+
 /* nome: evento custom. padrao: evento padrão do Meta, quando existir equivalente. */
 function track(nome, params, soDataLayer) {
   var p = params || {};
@@ -163,6 +372,10 @@ function track(nome, params, soDataLayer) {
   var ev = { event: nome };
   for (var k in p) ev[k] = p[k];
   window.dataLayer.push(ev);
+
+  /* Antes do return do soDataLayer: consentimento, menu e relatos são
+     interação de página e interessam à planilha, só não ao Pixel. */
+  PLANILHA.registrar(nome, p);
 
   if (soDataLayer || !window.fbq) return;
 
@@ -209,6 +422,18 @@ function qAbrir(origem) {
   Q.resp = {};
   Q.pilha = [];
   if (!Q.iniciado) { Q.iniciado = true; }
+
+  /* O rodapé do quiz afirma algo sobre armazenamento. Com o registro de
+     respostas ligado, a frase padrão vira mentira — e logo acima de um aviso
+     que diz o contrário. Ajustada aqui, na abertura, porque depende do
+     consentimento, que pode mudar durante a visita. */
+  var rod = document.getElementById("sqRodapeTxt");
+  if (rod) {
+    rod.textContent = PLANILHA.registrando()
+      ? "Suas respostas ficam sob sigilo profissional"
+      : "Nenhuma resposta é armazenada";
+  }
+
   track("quiz_start", { origem: origem || "desconhecida" });
   ir("bebe");
 }
@@ -268,6 +493,15 @@ var TELAS = {
       '<p class="sq-passo">Sobre o seu bebê</p>' +
       '<h3 class="sq-pergunta" id="sqTitulo">Quando seu bebê nasceu ou vai nascer?</h3>' +
       '<p class="sq-ajuda">É isso que define se o pedido ainda está dentro do prazo.</p>' +
+      /* O aviso tem de vir ANTES da coleta, não na tela de resultado: é na
+         primeira resposta que o dado sensível começa a ser registrado.
+         Texto e colocação pendentes de aprovação — ver
+         POLITICA-AJUSTE-PENDENTE.md. */
+      (PLANILHA.registrando()
+        ? '<p class="sq-aviso-dados">Suas respostas são registradas para a análise do seu caso, ' +
+          'sob sigilo profissional. <a href="politica-privacidade.html" target="_blank" ' +
+          'rel="noopener">Como tratamos seus dados</a>.</p>'
+        : '') +
       opcoes([
         { v: "gravida",  t: "Estou grávida" },
         { v: "menos1",   t: "Nasceu há menos de 1 ano" },
@@ -431,6 +665,11 @@ var TELAS = {
     if (Q.resp.carta) t += "Carta de negativa: " + Q.resp.carta + "\n";
     t += "\nQuero saber se tenho direito ao salário-maternidade.";
     if (CFG.origemNaMensagem && UTM.ref()) t += "\n\nOrigem: " + UTM.ref();
+    /* É por este código que a linha da planilha se liga à conversa real:
+       sem ele a planilha mede tráfego, com ele mede qualificação. Só existe
+       se a pessoa aceitou os cookies de medição. */
+    var cod = PLANILHA.codigo();
+    if (cod) t += "\nCódigo: " + cod;
 
     var link = "https://wa.me/" + CFG.whatsapp + "?text=" + encodeURIComponent(t);
 

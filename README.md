@@ -308,6 +308,106 @@ side). Não implementada: exige backend, e o site é estático.
 
 ---
 
+## 4b. Planilha de leads (Google Apps Script)
+
+O site é estático e não tem backend. A planilha é o mais perto disso que dá para chegar sem
+servidor: a página manda os eventos para um **Apps Script** vinculado a uma Google Planilha, que
+grava e monta o painel sozinho.
+
+Código em `apps-script/Codigo.gs`, com as instruções de instalação no topo do arquivo.
+
+### Ligar
+
+```js
+// script.js
+planilha: {
+  url:   "https://script.google.com/macros/s/.../exec",
+  token: "a-mesma-frase-do-SEGREDO",
+  nivel: "respostas"
+}
+```
+
+Sem `url` preenchida nada é enviado e a LP funciona exatamente como antes. O envio também exige
+consentimento de cookies: quem recusa ou ignora o banner não gera linha nenhuma.
+
+### Abas
+
+| Aba | O que é |
+|---|---|
+| **Painel** | Fórmulas. Atualiza sozinho, dá para editar sem mexer em código. |
+| **Sessoes** | Uma linha por visita. É a aba de trabalho do escritório. |
+| **Eventos** | Log bruto, uma linha por evento. Para investigar caso a caso. |
+| **Falhas** | Só aparece se algum envio quebrar. Se existir, vale olhar. |
+
+### As duas colunas que o escritório preenche à mão
+
+`Status` e `Observações`, no fim da aba **Sessoes**. São elas que transformam a planilha de um
+medidor de tráfego num medidor de qualificação.
+
+O elo é a coluna **Código**: o mesmo código aparece no fim da mensagem de WhatsApp que a pessoa
+envia. Achou a conversa, acha a linha. Sem isso o bloco DESFECHO REAL do painel fica zerado,
+porque nada no envio automático sabe se a pessoa respondeu, contratou ou sumiu.
+
+**Limitação conhecida:** o código só entra na mensagem montada pelo quiz. Quem clica pelo atalho
+"prefiro falar direto" ou pelo link do rodapé manda uma mensagem em branco, sem código — essas
+linhas não são ligáveis à conversa.
+
+### Nível de dado: `etapas` vs `respostas`
+
+| | `etapas` | `respostas` |
+|---|---|---|
+| Etapa alcançada, origem, dispositivo, cliques | sim | sim |
+| Gravidez, vínculo, prazo, INSS, motivo da saída | **não sai do navegador** | sim |
+| Política de Privacidade publicada | coerente | **divergente, ver abaixo** |
+
+Está em `respostas` a pedido do cliente. **A Política publicada promete o contrário em três
+lugares** (itens 2 e 6). Enquanto ela não for reescrita, a página coleta mais do que declara.
+
+O texto proposto para a Política, a discussão de base legal (LGPD art. 11) e o caminho de volta
+estão em **`POLITICA-AJUSTE-PENDENTE.md`**, na raiz. Aguarda a Dra. Halia.
+
+Com `nivel: "respostas"` e consentimento dado, a página mostra duas coisas que não existem no
+nível `etapas`:
+
+- um aviso na primeira pergunta do quiz, com link para a Política;
+- o rodapé do quiz troca de "Nenhuma resposta é armazenada" para "Suas respostas ficam sob
+  sigilo profissional" — a frase original vira mentira com o registro ligado.
+
+Os três estados (nível, consentimento, url) controlam os dois textos juntos. Se mudar um, confira
+os dois.
+
+### Dado sensível na planilha
+
+Gravidez é dado de saúde (LGPD art. 5º, II). Com o nível `respostas`, a planilha vira um
+repositório disso. Na prática:
+
+- **Nunca compartilhe por link.** Só convite por e-mail, pessoa a pessoa.
+- **O gatilho diário de limpeza é o que cumpre o prazo de descarte.** Se alguém desativar,
+  a promessa de retenção deixa de ser verdade. Está em `RETENCAO_SESSOES_DIAS` e
+  `RETENCAO_EVENTOS_DIAS`.
+- Pedido de eliminação (art. 18, VI) se resolve pelo código da sessão. Não há nome nem telefone
+  na planilha, então sem o código não há como localizar a linha.
+
+### Duas decisões de implementação que parecem arbitrárias e não são
+
+**`text/plain`, não `application/json`.** O Apps Script não responde a requisição `OPTIONS`. Com
+`application/json` o navegador manda preflight de CORS, não recebe resposta e o envio morre antes
+de sair. `text/plain` está na lista segura do CORS, então não há preflight. O `doPost` faz o
+`JSON.parse` na mão.
+
+**`sendBeacon`, não `fetch`.** O evento mais valioso da LP (`whatsapp_click`) acontece no exato
+momento em que a aba é abandonada. Um `fetch` comum seria cancelado no meio. O `sendBeacon`
+sobrevive à saída da página. O `fetch` com `keepalive` fica só como reserva.
+
+### Depois de editar o `Codigo.gs`
+
+Implantar > Gerenciar implantações > lápis > Versão: **Nova versão** > Implantar.
+
+Salvar não basta: sem nova versão, a URL `/exec` continua servindo o código antigo. É a pegadinha
+nº 1 do Apps Script e custa uma tarde de depuração de algo que já estava certo.
+
+---
+
 ## 5. Urgência
 
 Só urgência real. Nada de contador regressivo ou "últimas vagas" — em site de advogado isso é

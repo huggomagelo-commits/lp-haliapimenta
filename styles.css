@@ -817,6 +817,17 @@ body.modal-aberto .barra-fixa,body.menu-aberto .barra-fixa{transform:translateY(
 }
 .sq-ajuda{font-size:14.5px;line-height:1.6;color:var(--tinta-2);margin-bottom:24px;max-width:46ch}
 
+/* Aviso de registro das respostas. Discreto de propósito: precisa ser legível
+   e verificável, não um obstáculo — mas nunca escondido. Só aparece quando
+   CFG.planilha.nivel é "respostas". */
+.sq-aviso-dados{
+  font-size:12.5px;line-height:1.55;color:var(--tinta-3);
+  margin:-12px 0 22px;max-width:46ch;
+  padding-left:11px;border-left:2px solid var(--linha-2)
+}
+.sq-aviso-dados a{color:var(--tinta-2);text-underline-offset:2px}
+.sq-aviso-dados a:hover{color:var(--ouro)}
+
 .sq-opcoes{display:flex;flex-direction:column;gap:9px}
 .sq-op{
   display:flex;align-items:center;gap:14px;width:100%;min-height:62px;text-align:left;
