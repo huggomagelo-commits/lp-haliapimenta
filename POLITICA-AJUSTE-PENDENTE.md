@@ -140,7 +140,7 @@ práticas que valem mais que qualquer cláusula:
    principal controle de segurança que existe aqui.
 2. **Prazo de descarte.** O gatilho diário do Apps Script é o que cumpre o item
    6. Se alguém desativar o gatilho, a promessa de prazo deixa de ser verdade.
-   Está em `RETENCAO_SESSOES_DIAS = 365` e `RETENCAO_EVENTOS_DIAS = 90`.
+   Está em `RETENCAO_LEADS_DIAS = 365` e `RETENCAO_EVENTOS_DIAS = 60`.
 3. **Pedido de titular.** Se alguém exercer o direito de eliminação (art. 18,
    VI), agora a busca é direta: nome ou telefone na aba **Leads**. Ficou mais
    fácil de atender — e mais obrigatório, porque antes a planilha era

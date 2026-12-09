@@ -312,7 +312,7 @@ side). Não implementada: exige backend, e o site é estático.
 
 O site é estático e não tem backend. A planilha é o mais perto disso que dá para chegar sem
 servidor: a página manda os eventos para um **Apps Script** vinculado a uma Google Planilha, que
-grava e monta o painel sozinho.
+grava e monta o resumo sozinho.
 
 Código em `apps-script/Codigo.gs`, com as instruções de instalação no topo do arquivo.
 
@@ -321,9 +321,9 @@ Código em `apps-script/Codigo.gs`, com as instruções de instalação no topo 
 A planilha, o projeto do Apps Script e a implantação **já existem**, na conta
 `huggo@suntechmidia.com.br`:
 
-- Planilha: "LP Halia - Leads e qualificacao" (abas Painel, Leads, Sessoes, Eventos)
+- Planilha: "LP Halia - Leads e qualificacao" (abas Leads, Resumo, Eventos)
 - Projeto: "LP Halia - recebedor de eventos", vinculado a ela
-- Implantação: Versão 1, App da Web, acesso "Qualquer pessoa"
+- Implantação: App da Web, acesso "Qualquer pessoa"
 
 ### Ligar
 
@@ -351,21 +351,34 @@ consentimento de cookies: quem recusa ou ignora o banner não gera linha nenhuma
 
 ### Abas
 
+O formato copia o da exportação de formulário nativo do Meta: uma planilha plana, uma linha por
+lead, uma coluna por pergunta, com o texto da pergunta no cabeçalho.
+
 | Aba | O que é |
 |---|---|
-| **Painel** | Fórmulas. Atualiza sozinho, dá para editar sem mexer em código. |
-| **Sessoes** | Uma linha por visita. É a aba de trabalho do escritório. |
-| **Eventos** | Log bruto, uma linha por evento. Para investigar caso a caso. |
+| **Leads** | Uma linha por lead. Gravada pelo script, não por fórmula — **dá para digitar nela**. Filtro ligado. É a aba de trabalho do escritório. |
+| **Resumo** | Só fórmulas. Contagem por resposta de cada pergunta, por campanha, por anúncio e por status. |
+| **Eventos** | Log bruto, uma linha por evento. Para depurar e para medir abandono. |
 | **Falhas** | Só aparece se algum envio quebrar. Se existir, vale olhar. |
+
+**A linha só nasce quando chegam nome e telefone**, na tela de contato. É o mesmo recorte do Meta:
+lá também só existe lead quem enviou o formulário. Quem abriu a verificação e desistiu antes
+disso aparece só em **Eventos**, e no bloco ABANDONO do Resumo.
+
+Colunas de **Leads**, nesta ordem: Data e hora · Nome · WhatsApp · as 5 perguntas · Falou no
+WhatsApp · Origem · Campanha · Anúncio · Dispositivo · Código · Status · Observações.
 
 ### As duas colunas que o escritório preenche à mão
 
-`Status` e `Observações`, no fim da aba **Sessoes**. São elas que transformam a planilha de um
-medidor de tráfego num medidor de qualificação.
+`Status` (lista suspensa) e `Observações`, no fim da aba **Leads**, na faixa verde. São elas que
+transformam a planilha de um medidor de tráfego num medidor de qualificação: nada no envio
+automático sabe se a pessoa respondeu, contratou ou sumiu.
 
-O elo é a coluna **Código**: o mesmo código aparece no fim da mensagem de WhatsApp que a pessoa
-envia. Achou a conversa, acha a linha. Sem isso o bloco DESFECHO REAL do painel fica zerado,
-porque nada no envio automático sabe se a pessoa respondeu, contratou ou sumiu.
+`Status` também decide o descarte: lead com Status preenchido e diferente de "Novo" virou
+atendimento e **não é apagado** pelo gatilho de limpeza.
+
+O elo com a conversa é a coluna **Código**: o mesmo código aparece no fim da mensagem de WhatsApp
+que a pessoa envia. Achou a conversa, acha a linha.
 
 **Limitação conhecida:** o código só entra na mensagem montada pelo quiz. Quem clica pelo atalho
 "prefiro falar direto" ou pelo link do rodapé manda uma mensagem em branco, sem código — essas
@@ -402,10 +415,11 @@ repositório disso. Na prática:
 
 - **Nunca compartilhe por link.** Só convite por e-mail, pessoa a pessoa.
 - **O gatilho diário de limpeza é o que cumpre o prazo de descarte.** Se alguém desativar,
-  a promessa de retenção deixa de ser verdade. Está em `RETENCAO_SESSOES_DIAS` e
+  a promessa de retenção deixa de ser verdade. Está em `RETENCAO_LEADS_DIAS` e
   `RETENCAO_EVENTOS_DIAS`.
-- Pedido de eliminação (art. 18, VI) se resolve pelo código da sessão. Não há nome nem telefone
-  na planilha, então sem o código não há como localizar a linha.
+- **A planilha identifica a pessoa.** Com a tela de contato, nome e WhatsApp ficam ao lado da
+  gravidez. Pedido de eliminação (art. 18, VI) se resolve procurando o nome ou o telefone na aba
+  **Leads** — ficou mais fácil de atender, e mais obrigatório.
 
 ### Duas decisões de implementação que parecem arbitrárias e não são
 
