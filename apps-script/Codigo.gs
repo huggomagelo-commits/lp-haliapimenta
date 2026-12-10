@@ -32,7 +32,7 @@
  *   · Nunca compartilhe por link. Só convite por e-mail, pessoa a pessoa.
  *   · Quem não atua nos casos não precisa de acesso.
  *   · O gatilho diário de limpeza é o que cumpre o prazo de descarte.
- * Ver POLITICA-AJUSTE-PENDENTE.md na raiz do projeto.
+ * Ver POLITICA-REVISAO.md na raiz do projeto.
  */
 
 /* ========================================================================

@@ -319,10 +319,11 @@ Isso é proposital. "Medir antes de perguntar" é uma escolha de risco que boa p
 faz; "medir depois de ouvir não" é a que vira processo. São coisas diferentes e o código trata
 cada uma do seu jeito.
 
-**O que isso custa, e precisa ser decisão da advogada:** a Política publicada diz, na tabela do
-item 4, que o Meta Pixel "Requer consentimento". Com `imediato` isso deixa de ser verdade para
-quem ignora o banner. É a segunda divergência entre o site e a Política, junto com a da planilha
-— as duas estão em `POLITICA-AJUSTE-PENDENTE.md`, esperando a Dra. Halia.
+**O que isso custou na Política:** a tabela do item 4 dizia que o Meta Pixel "Requer
+consentimento". Passou a dizer "Ativo por padrão; desativado se você recusar", e o item 3.2
+deixou de citar o art. 7º, I. A ressalva de que o `PageView` do load pode sair antes da resposta
+ao aviso está declarada no texto
+— a Política foi reescrita em 10/12/2026 para acompanhar as duas. Ver `POLITICA-REVISAO.md`.
 
 Voltar atrás é trocar uma palavra: `modoPixel: "consentimento"` em `script.js`.
 
@@ -369,8 +370,12 @@ página de qualquer forma — ele nunca foi segredo de verdade, só uma tranca
 contra robô que tropece na URL. O que muda é que aí a exposição é uma decisão
 tomada, e não um vazamento antecipado.
 
-Sem `url` preenchida nada é enviado e a LP funciona exatamente como antes. O envio também exige
-consentimento de cookies: quem recusa ou ignora o banner não gera linha nenhuma.
+Sem `url` preenchida nada é enviado e a LP funciona exatamente como antes.
+
+**O envio não depende mais do banner de cookies** (`exigeCookies: false`). O banner fala de
+medição e publicidade; a planilha existe para atendimento. O que autoriza é o botão "Ver minha
+análise" na tela de contato — ato afirmativo da titular, LGPD art. 7º, V e art. 11, I. Para
+voltar a exigir o aceite: `exigeCookies: true`.
 
 ### Abas
 
@@ -415,11 +420,13 @@ linhas não são ligáveis à conversa.
 | Gravidez, vínculo, prazo, INSS, motivo da saída | **não sai do navegador** | sim |
 | Política de Privacidade publicada | coerente | **divergente, ver abaixo** |
 
-Está em `respostas` a pedido do cliente. **A Política publicada promete o contrário em três
-lugares** (itens 2 e 6). Enquanto ela não for reescrita, a página coleta mais do que declara.
+Está em `respostas` a pedido do cliente. **A Política publicada foi reescrita em 10/12/2026**
+para descrever essa coleta: o item 2 perdeu a afirmação de que a verificação não coleta nada, o
+3.1 ganhou parágrafo sobre dado sensível, e o 6 passou a prometer 12 meses.
 
-O texto proposto para a Política, a discussão de base legal (LGPD art. 11) e o caminho de volta
-estão em **`POLITICA-AJUSTE-PENDENTE.md`**, na raiz. Aguarda a Dra. Halia.
+O que mudou, a discussão de base legal (LGPD art. 7º, V e art. 11, I), o que ainda depende de
+decisão dela e o caminho de volta estão em **`POLITICA-REVISAO.md`**, na raiz. **A coleta
+continua desligada** (`url` vazia) até a leitura da Dra. Halia.
 
 Com `nivel: "respostas"` e consentimento dado, a página mostra duas coisas que não existem no
 nível `etapas`:
@@ -545,7 +552,7 @@ com `fbq` simulado, sem enviar nada ao Meta) · páginas legais com o visual da 
 
 | # | Item | Trava? |
 |---|---|---|
-| 1 | Política x site: Pixel em `imediato` e planilha com respostas divergem do texto publicado — ver `POLITICA-AJUSTE-PENDENTE.md` | 🔴 |
+| 1 | **Leitura da Política reescrita pela Dra. Halia** — e as duas decisões em aberto nela (caixa de seleção no consentimento; segurar o envio até a tela de contato). Ver `POLITICA-REVISAO.md`. A coleta só liga depois disso | 🔴 |
 | 2 | Conferir nomes de campanha (aparecem na mensagem do WhatsApp) | 🟡 |
 | 3 | Confirmar horário de atendimento (assumido seg–sex, 8h–18h) | 🟡 |
 | 4 | E-mail profissional — opcional; hoje o canal de contato e da LGPD é o WhatsApp | 🟡 |

@@ -25,7 +25,7 @@ var CFG = {
      o banner nunca é medido.
      "imediato": carrega no load, antes da resposta ao banner. Recupera esses
      eventos e **diverge da Política** enquanto ela não for reescrita (ver
-     POLITICA-AJUSTE-PENDENTE.md). Uma recusa explícita continua valendo: cala o
+     POLITICA-REVISAO.md). Uma recusa explícita continua valendo: cala o
      Pixel dali em diante e nas próximas visitas.
      Ver README > Rastreamento. */
   modoPixel: "imediato",
@@ -42,11 +42,21 @@ var CFG = {
      *               INSS e motivo de saída. Isso é dado pessoal SENSÍVEL
      *               (LGPD art. 5º, II).
      *
-     * ⚠ Está em "respostas" a pedido do cliente. A Política publicada hoje
-     *   promete o contrário em três lugares (itens 2 e 6) — enquanto ela não
-     *   for reescrita, há coleta divergente do que a página declara. O texto
-     *   proposto está em POLITICA-AJUSTE-PENDENTE.md, aguardando a Dra. Halia. */
-    nivel: "respostas"
+     * ⚠ Está em "respostas" a pedido do cliente. A Política publicada foi
+     *   reescrita em 10/12/2026 para descrever essa coleta (itens 2, 3.1 e 6).
+     *   O que mudou, por quê, e o que ainda depende da advogada está em
+     *   POLITICA-REVISAO.md. */
+    nivel: "respostas",
+
+    /* false: a planilha grava todo mundo que preencher a tela de contato,
+       tenha respondido o banner de cookies ou não. A base legal deixa de ser
+       o banner (que fala de medição) e passa a ser o botão "Ver minha
+       análise", que é ato afirmativo da titular pedindo análise do caso dela
+       — LGPD art. 7º, V e art. 11, I. A frase embaixo do botão é o que
+       sustenta isso, então não a remova sem trocar esta chave.
+       true: volta a gravar só quem clicou em "Aceitar todos".
+       Ver POLITICA-REVISAO.md. */
+    exigeCookies: false
   }
 };
 
@@ -224,7 +234,8 @@ var PLANILHA = (function () {
   }
 
   function ativo() {
-    return !!(CFG.planilha && CFG.planilha.url) && consentido();
+    if (!(CFG.planilha && CFG.planilha.url)) return false;
+    return CFG.planilha.exigeCookies ? consentido() : true;
   }
 
   function gerar() {
@@ -233,9 +244,9 @@ var PLANILHA = (function () {
     return c;
   }
 
-  /* O código só nasce depois do consentimento: antes dele não há linha na
-     planilha para ligar, e guardar identificador sem consentimento seria o
-     mesmo problema que o banner existe para resolver. */
+  /* O código só nasce quando há envio acontecendo: sem linha na planilha para
+     ligar, guardar identificador no navegador não serve a ninguém. É ele que
+     liga a conversa de WhatsApp à linha da planilha. */
   function codigo() {
     if (!ativo()) return "";
     var agora = Date.now(), c = null, t = 0;
@@ -512,8 +523,8 @@ var TELAS = {
       '<p class="sq-ajuda">É isso que define se o pedido ainda está dentro do prazo.</p>' +
       /* O aviso tem de vir ANTES da coleta, não na tela de resultado: é na
          primeira resposta que o dado sensível começa a ser registrado.
-         Texto e colocação pendentes de aprovação — ver
-         POLITICA-AJUSTE-PENDENTE.md. */
+         Texto e colocação ainda pendentes de leitura da advogada — ver
+         POLITICA-REVISAO.md. */
       (PLANILHA.registrando()
         ? '<p class="sq-aviso-dados">Suas respostas são registradas para a análise do seu caso, ' +
           'sob sigilo profissional. <a href="politica-privacidade.html" target="_blank" ' +
