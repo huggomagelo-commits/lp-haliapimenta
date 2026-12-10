@@ -371,10 +371,41 @@ Duas coisas mantêm isso dentro do aceitável:
 Se aparecer spam: troque `SEGREDO` no `Codigo.gs`, publique **nova versão** da implantação,
 atualize `token` no `script.js`. Leva cinco minutos e invalida o token antigo na hora.
 
-O jeito de nunca expor o token é pôr um intermediário entre a página e o Apps Script — uma
-função serverless em `/api/lead` na Vercel, com o segredo em variável de ambiente. Não está
-implementado. Também seria o que destrava a API de Conversões do Meta, hoje impossível por falta
-de backend.
+### O proxy `/api/lead` — escrito, esperando duas variáveis
+
+`api/lead.js` já está no repositório: função serverless da Vercel que recebe o lead **sem
+token** e acrescenta o token do ambiente antes de repassar ao Apps Script. Com ela a URL `/exec`
+e o segredo saem do código público, e rotacionar o token deixa de exigir deploy do site.
+
+**Ainda não está em uso.** O `script.js` continua postando direto no `/exec`, porque trocar antes
+das variáveis existirem derrubaria a coleta no intervalo.
+
+Para ligar — **Vercel > o projeto > Settings > Environment Variables**, as duas em *Production*,
+*Preview* e *Development*:
+
+| Nome | Valor |
+|---|---|
+| `LEAD_URL` | a URL `/exec` que hoje está em `CFG.planilha.url` |
+| `LEAD_TOKEN` | o mesmo valor de `SEGREDO` no `Codigo.gs` |
+
+Depois **Deployments > o último > Redeploy** (variável nova não entra em deploy já feito), e
+confirme em `https://lp-haliapimenta.vercel.app/api/lead`:
+
+```json
+{"ok":true,"configurado":true,"destino":"script.google.com"}
+```
+
+Com `configurado: true`, a troca no `script.js` é de uma linha — `url: "/api/lead"` e o `token`
+vira `""`. Nada mais muda: o envio continua `sendBeacon` com `text/plain`, agora para a própria
+origem, onde nem CORS existe.
+
+O que o proxy **não** resolve: `/api/lead` segue aberto a quem quiser postar, e `Origin` se
+falsifica fora do navegador. Quem segura abuso continua sendo o `Codigo.gs`. O ganho é o segredo
+sair do cliente e a rotação ficar barata — não uma barreira nova.
+
+É também o que destrava a **API de Conversões do Meta**, hoje impossível por falta de backend:
+com a função no ar, o mesmo `/api/lead` pode espelhar o evento para o Meta pelo servidor, o que
+recupera o que o bloqueador de anúncio e o iOS derrubam no Pixel.
 
 Sem `url` preenchida nada é enviado e a LP funciona exatamente como antes.
 
