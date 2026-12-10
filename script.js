@@ -33,8 +33,13 @@ var CFG = {
   /* Planilha de leads. Sem url preenchida, nada é enviado e a LP funciona
      exatamente como antes. Ver apps-script/Codigo.gs e README > Planilha. */
   planilha: {
-    url:   "",   /* URL /exec da implantação do Apps Script */
-    token: "",   /* mesmo valor de SEGREDO no Codigo.gs */
+    url:   "https://script.google.com/macros/s/AKfycbzA4opV2JSzY3NhCRtOMN2LtfUtw9id2eavWEzIah4hqlG9rvNsenBPoIBHbuWSJ5Yw/exec",
+    /* NÃO É SEGREDO. Vai neste arquivo, que todo visitante baixa — num site
+       estático não existe jeito de esconder. Serve só para um robô que ache a
+       URL não conseguir sujar a planilha sem querer. O que de fato protege
+       está no Codigo.gs: limite por sessão, teto diário e saneação. E o que
+       está exposto é só escrita: o endpoint não lê lead nenhum. */
+    token: "lph-yzah3qqjtan4ckuhrifrqpjj7d4h",
 
     /* "etapas"    — só em que etapa a pessoa chegou, origem, dispositivo e
      *               cliques. É o que a Política publicada autoriza no item 3.2.
