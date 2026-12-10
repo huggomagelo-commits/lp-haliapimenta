@@ -115,6 +115,109 @@ var STATUS_OPCOES = [
   'Perdida'
 ];
 
+/* ------------------------------------------------------------------------
+   Limites de abuso
+
+   O token viaja no JavaScript da pagina: qualquer visitante le. Ele nunca foi
+   segredo de verdade, so uma tranca contra robo que tropece na URL. Quem
+   quiser mandar lixo para ca vai conseguir — o que estes limites fazem e
+   manter o estrago pequeno, barato e visivel.
+
+   Vale lembrar o que esta exposto: estes endpoints so ESCREVEM. O doGet
+   devolve a contagem de leads e nada mais. Token vazado nao le a planilha.
+
+   Nenhum numero aqui atrapalha uso real: uma visita manda ~6 requisicoes com
+   ~10 eventos, e o escritorio nao recebe 300 leads por dia.
+   ------------------------------------------------------------------------ */
+var MAX_CORPO      = 20000;  /* bytes do JSON recebido */
+var MAX_EVENTOS    = 50;     /* eventos por requisicao */
+var MAX_TEXTO      = 200;    /* caracteres por campo que vira celula */
+var MAX_REQ_SESSAO = 60;     /* requisicoes por codigo de sessao, por hora */
+var MAX_LEADS_DIA  = 300;    /* linhas novas na aba Leads, por dia */
+
+/** Devolve a razao da recusa, ou null se o envio parece legitimo. */
+function recusar(corpo, dados) {
+  if (corpo.length > MAX_CORPO) return 'corpo grande';
+
+  var sid = dados.sid;
+  if (typeof sid !== 'string' || !/^[A-Z0-9]{4,12}$/.test(sid)) return 'sid invalido';
+
+  var eventos = dados.eventos;
+  if (eventos !== undefined && eventos !== null && !(eventos instanceof Array)) {
+    return 'eventos invalidos';
+  }
+  if (eventos && eventos.length > MAX_EVENTOS) return 'eventos demais';
+
+  if (dados.resp !== undefined && dados.resp !== null && typeof dados.resp !== 'object') {
+    return 'resp invalido';
+  }
+
+  if (!limiteSessao(sid)) return 'limite de sessao';
+  return null;
+}
+
+/** Janela deslizante grosseira: contem robo, nao contem gente determinada.
+ *  CacheService nao e atomico, e uma corrida aqui custa uma requisicao a mais
+ *  — o que nao importa. Cache fora do ar nunca derruba a coleta. */
+function limiteSessao(sid) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var chave = 'req_' + sid;
+    var n = parseInt(cache.get(chave), 10) || 0;
+    if (n >= MAX_REQ_SESSAO) return false;
+    cache.put(chave, String(n + 1), 3600);
+  } catch (e) {}
+  return true;
+}
+
+/** Teto diario de linhas NOVAS. Protege contra a noite em que alguem resolve
+ *  encher a planilha: do teto em diante, lead novo e recusado e registrado em
+ *  Falhas, enquanto lead ja existente continua sendo atualizado. */
+function limiteDiarioLeads() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var chave = 'leads_' + Utilities.formatDate(
+      new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    var n = parseInt(props.getProperty(chave), 10) || 0;
+    if (n >= MAX_LEADS_DIA) return false;
+    props.setProperty(chave, String(n + 1));
+  } catch (e) {}
+  return true;
+}
+
+/** Corta e desarma texto antes de ele virar celula.
+ *
+ *  O corte e obvio: ninguem responde o quiz com 4 mil caracteres, e celula
+ *  gigante quebra a leitura da aba.
+ *
+ *  O apostrofo nao e. setValue('=IMPORTXML(...)') cria uma FORMULA, nao um
+ *  texto — ou seja, quem controla o payload controla formula na planilha de
+ *  outra pessoa. O apostrofo inicial forca texto e nao aparece na celula. */
+function numero(v, min, max) {
+  var n = Number(v);
+  if (!isFinite(n)) return '';
+  if (n < min || n > max) return '';
+  return n;
+}
+
+/** Data vinda do payload. Relogio de visitante erra, e navegador adulterado
+ *  mente: data invalida derruba o setValues inteiro, entao cai para agora.
+ *  Tambem recusa data fora de uma janela sensata, para ninguem plantar lead
+ *  em 1970 ou em 2200 e baguncar a ordenacao e o descarte. */
+function quando(v) {
+  var n = Number(v);
+  var agora = Date.now();
+  if (!isFinite(n) || n < agora - 7 * 86400000 || n > agora + 86400000) return new Date(agora);
+  return new Date(n);
+}
+
+function sanear(v) {
+  var s = String(v === null || v === undefined ? '' : v).trim();
+  if (s.length > MAX_TEXTO) s = s.slice(0, MAX_TEXTO);
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  return s;
+}
+
 /* ========================================================================
    Entrada
    ======================================================================== */
@@ -130,6 +233,9 @@ function doPost(e) {
   }
 
   if (dados.token !== SEGREDO) return devolver(false, 'token');
+
+  var motivo = recusar(e.postData.contents, dados);
+  if (motivo) return devolver(false, motivo);
 
   var eventos = dados.eventos || [];
   if (!eventos.length && !dados.resp) return devolver(true, 'nada a gravar');
@@ -197,15 +303,20 @@ function gravarLead(ss, dados, eventos) {
   if (!linha && !(resp.nome && resp.fone)) return;
 
   if (!linha) {
+    if (!limiteDiarioLeads()) {
+      registrarFalha(new Error('teto diario de ' + MAX_LEADS_DIA +
+        ' leads novos atingido'), codigo);
+      return;
+    }
     linha = aba.getLastRow() + 1;
     var nova = [];
     for (var i = 0; i < CAB_LEADS.length; i++) nova.push('');
-    nova[L.quando - 1]      = new Date(dados.t || Date.now());
+    nova[L.quando - 1]      = quando(dados.t);
     nova[L.falou - 1]       = 'Não';
-    nova[L.origem - 1]      = dados.utm_source || '';
-    nova[L.campanha - 1]    = dados.utm_campaign || '';
-    nova[L.anuncio - 1]     = dados.utm_content || '';
-    nova[L.dispositivo - 1] = dados.disp || '';
+    nova[L.origem - 1]      = sanear(dados.utm_source);
+    nova[L.campanha - 1]    = sanear(dados.utm_campaign);
+    nova[L.anuncio - 1]     = sanear(dados.utm_content);
+    nova[L.dispositivo - 1] = sanear(dados.disp);
     nova[L.codigo - 1]      = codigo;
     nova[L.status - 1]      = 'Novo';
     aba.getRange(linha, 1, 1, CAB_LEADS.length).setValues([nova]);
@@ -216,7 +327,7 @@ function gravarLead(ss, dados, eventos) {
   CAMPOS.forEach(function (par) {
     var valor = resp[par[0]];
     if (valor === undefined || valor === null || String(valor).trim() === '') return;
-    aba.getRange(linha, par[1]).setValue(valor);
+    aba.getRange(linha, par[1]).setValue(sanear(valor));
   });
 
   /* A única coisa do funil que fica aqui, porque muda o atendimento: a pessoa
@@ -248,18 +359,18 @@ function gravarEventos(ss, dados, eventos) {
 
   var linhas = eventos.map(function (ev) {
     return [
-      new Date(ev.t || dados.t || Date.now()),
-      dados.sid || '',
-      ev.e || '',
-      ev.etapa === undefined ? '' : ev.etapa,
-      ev.progresso === undefined ? '' : ev.progresso / 100,
-      ev.origem || '',
-      dados.utm_source || '',
-      dados.utm_campaign || '',
-      dados.utm_content || '',
-      dados.disp || '',
-      dados.ref || '',
-      ev.detalhe || ''
+      quando(ev.t || dados.t),
+      sanear(dados.sid),
+      sanear(ev.e),
+      ev.etapa === undefined ? '' : numero(ev.etapa, 0, 99),
+      ev.progresso === undefined ? '' : numero(ev.progresso, 0, 100) / 100,
+      sanear(ev.origem),
+      sanear(dados.utm_source),
+      sanear(dados.utm_campaign),
+      sanear(dados.utm_content),
+      sanear(dados.disp),
+      sanear(dados.ref),
+      sanear(ev.detalhe)
     ];
   });
 
@@ -551,6 +662,21 @@ function limparAntigos() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   limparBloco(ss.getSheetByName(ABA_EVENTOS), RETENCAO_EVENTOS_DIAS);
   limparLeads(ss.getSheetByName(ABA_LEADS), RETENCAO_LEADS_DIAS);
+  limparContadores();
+}
+
+/** O teto diario grava uma propriedade por dia. Sem isto elas se acumulam
+ *  para sempre, e a cota de Properties do projeto e finita. */
+function limparContadores() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var todas = props.getProperties();
+    var limite = Utilities.formatDate(
+      new Date(Date.now() - 7 * 86400000), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    Object.keys(todas).forEach(function (k) {
+      if (k.indexOf('leads_') === 0 && k.slice(6) < limite) props.deleteProperty(k);
+    });
+  } catch (e) {}
 }
 
 /** Eventos entram sempre em ordem, então o que vence está no topo: dá para
