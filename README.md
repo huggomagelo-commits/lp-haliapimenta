@@ -349,26 +349,32 @@ A planilha, o projeto do Apps Script e a implantação **já existem**, na conta
 - Projeto: "LP Halia - recebedor de eventos", vinculado a ela
 - Implantação: App da Web, acesso "Qualquer pessoa"
 
-### Ligar
+### Está ligada
 
-```js
-// script.js
-planilha: {
-  url:   "<URL /exec da implantacao>",
-  token: "<mesmo valor de SEGREDO no Codigo.gs>",
-  nivel: "respostas"
-}
-```
+Desde 10/12/2026. `CFG.planilha.url` e `token` estão preenchidos em `script.js`, e lead real cai
+na aba **Leads** desde então.
 
-**A URL e o token não ficam neste repositório.** Ele é público, e enquanto a
-coleta não estiver ligada quem achasse os dois conseguiria encher a planilha de
-leads falsos. Para recuperá-los: no editor do Apps Script, **Implantar >
-Gerenciar implantações** dá a URL, e o `SEGREDO` está no topo do `Codigo.gs`.
+### Sobre o token estar no repositório
 
-Quando a coleta for ligada o token passa a ficar visível no JavaScript da
-página de qualquer forma — ele nunca foi segredo de verdade, só uma tranca
-contra robô que tropece na URL. O que muda é que aí a exposição é uma decisão
-tomada, e não um vazamento antecipado.
+Está, e é deliberado. **Não existe jeito de esconder.** Quem faz o envio é o navegador do
+visitante, então o token tem de chegar ao `script.js`, que qualquer pessoa baixa. Tirar do
+repositório público só mudaria onde ele é lido: no GitHub ou no "ver código-fonte".
+
+Duas coisas mantêm isso dentro do aceitável:
+
+1. **O que está exposto é só escrita.** `doPost` grava; `doGet` devolve a contagem de leads e
+   mais nada. Token vazado **não lê a planilha**. O risco é spam, não vazamento.
+2. **O controle real está no `Codigo.gs`**, não no token: `recusar()` valida formato,
+   `limiteSessao()` corta em 60 requisições por sessão por hora, `limiteDiarioLeads()` em 300
+   linhas novas por dia, e `sanear()` impede que o payload vire fórmula na planilha.
+
+Se aparecer spam: troque `SEGREDO` no `Codigo.gs`, publique **nova versão** da implantação,
+atualize `token` no `script.js`. Leva cinco minutos e invalida o token antigo na hora.
+
+O jeito de nunca expor o token é pôr um intermediário entre a página e o Apps Script — uma
+função serverless em `/api/lead` na Vercel, com o segredo em variável de ambiente. Não está
+implementado. Também seria o que destrava a API de Conversões do Meta, hoje impossível por falta
+de backend.
 
 Sem `url` preenchida nada é enviado e a LP funciona exatamente como antes.
 
@@ -552,7 +558,7 @@ com `fbq` simulado, sem enviar nada ao Meta) · páginas legais com o visual da 
 
 | # | Item | Trava? |
 |---|---|---|
-| 1 | **Leitura da Política reescrita pela Dra. Halia** — e as duas decisões em aberto nela (caixa de seleção no consentimento; segurar o envio até a tela de contato). Ver `POLITICA-REVISAO.md`. A coleta só liga depois disso | 🔴 |
+| 1 | **Leitura da Política reescrita pela Dra. Halia** — e as duas decisões em aberto nela (caixa de seleção no consentimento; segurar o envio até a tela de contato). Ver `POLITICA-REVISAO.md`. **A coleta já está ligada**, então isto virou leitura de algo que já está acontecendo | 🔴 |
 | 2 | Conferir nomes de campanha (aparecem na mensagem do WhatsApp) | 🟡 |
 | 3 | Confirmar horário de atendimento (assumido seg–sex, 8h–18h) | 🟡 |
 | 4 | E-mail profissional — opcional; hoje o canal de contato e da LGPD é o WhatsApp | 🟡 |

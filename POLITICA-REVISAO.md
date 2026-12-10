@@ -219,9 +219,10 @@ ser `ir("analisando")`.
 
 ## O que ainda está em aberto, além desta leitura
 
-- **A coleta não está ligada.** `CFG.planilha.url` continua vazia. Nenhum dado
-  de lead real foi gravado até agora. Ligar é preencher uma linha, e é decisão
-  que depende deste aval.
+- **A coleta foi ligada em 10/12/2026**, a pedido do cliente, antes desta
+  leitura. A planilha está recebendo lead real desde então. Desligar é esvaziar
+  `CFG.planilha.url` em `script.js`, e leva um minuto — se a senhora quiser
+  parar enquanto lê, é só dizer.
 - Caixa de seleção separada no consentimento, ou o botão basta (acima).
 - Segurar o envio até a tela de contato, ou manter a partir da primeira
   resposta (acima).
