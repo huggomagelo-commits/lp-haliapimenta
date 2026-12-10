@@ -298,10 +298,33 @@ Nesse caso otimize para `ViewContent` (abertura do quiz) e use `Lead` como leitu
 
 ### ⚠️ Consentimento vs. volume de eventos
 
-`CFG.modoPixel = "consentimento"` (padrão): o Pixel só carrega após "Aceitar todos". É o que a
-LGPD pede e o que a Política promete — mas **perde os eventos de quem recusa ou ignora o
-banner**, tipicamente 20–40%. `"imediato"` dispara no carregamento: mais dados, menos
-conformidade.
+**Está em `imediato`, a pedido do cliente.** O Pixel carrega junto com a página, antes de a
+pessoa responder ao banner.
+
+| | `consentimento` | `imediato` (atual) |
+|---|---|---|
+| Quem ignora o banner | não é medido | é medido |
+| Quem aceita | medido | medido |
+| Quem **recusa** | não é medido | PageView inicial já saiu; nada depois disso |
+| Política publicada | coerente | **divergente** |
+
+A diferença de volume é tipicamente 20–40%: é quanta gente fecha o banner sem responder.
+
+**A recusa explícita continua valendo.** Quem clica em "Recusar" cala o Pixel pelo resto da
+visita (`PIXEL_MUDO` em `track`) e nas visitas seguintes o script do Meta nem chega a carregar —
+a escolha fica no `localStorage` e é consultada antes de tudo. O único evento que escapa é o
+`PageView` disparado no load, antes de haver resposta.
+
+Isso é proposital. "Medir antes de perguntar" é uma escolha de risco que boa parte do mercado
+faz; "medir depois de ouvir não" é a que vira processo. São coisas diferentes e o código trata
+cada uma do seu jeito.
+
+**O que isso custa, e precisa ser decisão da advogada:** a Política publicada diz, na tabela do
+item 4, que o Meta Pixel "Requer consentimento". Com `imediato` isso deixa de ser verdade para
+quem ignora o banner. É a segunda divergência entre o site e a Política, junto com a da planilha
+— as duas estão em `POLITICA-AJUSTE-PENDENTE.md`, esperando a Dra. Halia.
+
+Voltar atrás é trocar uma palavra: `modoPixel: "consentimento"` em `script.js`.
 
 Para recuperar o que o navegador bloqueia, o caminho é a **API de Conversões do Meta** (server
 side). Não implementada: exige backend, e o site é estático.
@@ -522,7 +545,7 @@ com `fbq` simulado, sem enviar nada ao Meta) · páginas legais com o visual da 
 
 | # | Item | Trava? |
 |---|---|---|
-| 1 | Decidir `modoPixel`: consentimento ou imediato (padrão atual: consentimento) | 🟡 |
+| 1 | Política x site: Pixel em `imediato` e planilha com respostas divergem do texto publicado — ver `POLITICA-AJUSTE-PENDENTE.md` | 🔴 |
 | 2 | Conferir nomes de campanha (aparecem na mensagem do WhatsApp) | 🟡 |
 | 3 | Confirmar horário de atendimento (assumido seg–sex, 8h–18h) | 🟡 |
 | 4 | E-mail profissional — opcional; hoje o canal de contato e da LGPD é o WhatsApp | 🟡 |

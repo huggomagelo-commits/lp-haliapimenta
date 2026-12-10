@@ -20,10 +20,15 @@ var CFG = {
      apresentáveis, ou troque para IDs. Ver README > UTM. */
   origemNaMensagem: true,
 
-  /* "consentimento" respeita o banner de cookies (LGPD, coerente com a nossa
-     Política). "imediato" dispara o pixel no load — mais eventos, menos
-     conformidade. Ver README > Rastreamento. */
-  modoPixel: "consentimento",
+  /* "consentimento": o Pixel só carrega depois de "Aceitar todos". É o que a
+     Política publicada promete hoje, e perde 20–40% dos eventos — quem ignora
+     o banner nunca é medido.
+     "imediato": carrega no load, antes da resposta ao banner. Recupera esses
+     eventos e **diverge da Política** enquanto ela não for reescrita (ver
+     POLITICA-AJUSTE-PENDENTE.md). Uma recusa explícita continua valendo: cala o
+     Pixel dali em diante e nas próximas visitas.
+     Ver README > Rastreamento. */
+  modoPixel: "imediato",
 
   /* Planilha de leads. Sem url preenchida, nada é enviado e a LP funciona
      exatamente como antes. Ver apps-script/Codigo.gs e README > Planilha. */
@@ -147,6 +152,13 @@ var UTM = (function () {
 window.dataLayer = window.dataLayer || [];
 
 var PIXEL_PRONTO = false;
+
+/* Em modoPixel "imediato" o Pixel já carregou quando a pessoa responde ao
+   banner. Não dá para descarregar, mas dá para calar: quem recusa não gera mais
+   nenhum evento daqui em diante. Ignorar uma recusa explícita é o que separa
+   "medir antes de perguntar" de "medir contra a vontade" — a primeira é uma
+   escolha de risco, a segunda é a que vira autuação. */
+var PIXEL_MUDO = false;
 var PAGE_VIEW_ENVIADO = false;
 
 /* Sem consentimento o page_view sai só para o dataLayer; se a pessoa aceitar
@@ -382,7 +394,7 @@ function track(nome, params, soDataLayer) {
      interação de página e interessam à planilha, só não ao Pixel. */
   PLANILHA.registrar(nome, p);
 
-  if (soDataLayer || !window.fbq) return;
+  if (soDataLayer || PIXEL_MUDO || !window.fbq) return;
 
   /* Para o Meta vai só o que diz ONDE a pessoa está no funil, nunca O QUE ela
      respondeu. Resposta do quiz, perfil (gestante/pós-parto), vínculo, motivo de
@@ -1056,7 +1068,10 @@ function iniciarPagina() {
   try { escolha = localStorage.getItem(CHAVE); } catch (e) {}
 
   if (CFG.modoPixel === "imediato") {
-    carregarPixel();
+    /* A recusa de uma visita anterior continua valendo: fica no localStorage e
+       é consultada antes de qualquer carregamento. */
+    if (escolha === "recusado") PIXEL_MUDO = true;
+    else carregarPixel();
     if (banner && !escolha) banner.classList.add("aberto");
   } else if (escolha === "aceito") {
     carregarPixel();
@@ -1069,7 +1084,8 @@ function iniciarPagina() {
     try { localStorage.setItem(CHAVE, v); } catch (e) {}
     if (banner) banner.classList.remove("aberto");
     track("consentimento", { escolha: v }, true);
-    if (v === "aceito") carregarPixel();
+    if (v === "aceito") { PIXEL_MUDO = false; carregarPixel(); }
+    else PIXEL_MUDO = true;
   }
   var bA = document.getElementById("ckAceitar"), bR = document.getElementById("ckRecusar");
   if (bA) bA.addEventListener("click", function () { decidir("aceito"); });

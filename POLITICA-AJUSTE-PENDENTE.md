@@ -18,7 +18,13 @@ anônimo é um problema; dado sensível com nome e telefone ao lado é outro, be
 maior — um vazamento dessa planilha expõe quem está grávida, com nome e
 telefone, numa lista.
 
-A Política publicada hoje promete exatamente o contrário, em três lugares.
+**E o Pixel passou a carregar sem consentimento prévio.** `CFG.modoPixel` foi
+trocado de `"consentimento"` para `"imediato"`, também a pedido do cliente. São
+duas divergências independentes, de pesos diferentes: a da planilha envolve dado
+sensível identificado, a do Pixel envolve cookie de medição. A primeira é a que
+merece mais atenção.
+
+A Política publicada hoje promete exatamente o contrário, em quatro lugares.
 Enquanto ela não for reescrita, existe coleta divergente do que a própria
 página declara ao titular. Isso é o tipo de contradição que, num pedido de
 titular ou numa fiscalização da ANPD, é difícil de defender: a prova está no
@@ -35,6 +41,48 @@ próprio site.
 | "Se você fechar a página sem clicar em 'Falar no WhatsApp', **nada do que você respondeu chega até nós**" | Falso a partir de agora |
 | O título do item — "não coleta dados pessoais" | Falso a partir de agora |
 | "**não pede nome, telefone, CPF, e-mail** nem qualquer documento" | Falso: passa a pedir nome e WhatsApp |
+
+### Item 4 — tabela de cookies, linha do Meta Pixel
+
+`CFG.modoPixel` passou de `"consentimento"` para `"imediato"` em `script.js`, a pedido do
+cliente: sem isso não havia como medir quem entra e fecha o banner sem responder, que é
+tipicamente 20–40% do tráfego pago.
+
+| Trecho publicado | Situação |
+|---|---|
+| Meta Pixel — Tipo: "**Requer consentimento**" | Falso para quem **ignora** o banner |
+| Item 4: "com o seu consentimento, para medição e publicidade" | Idem |
+
+**O que o código faz hoje, exatamente:**
+
+- Quem **ignora** o banner: o Pixel carrega no load e mede normalmente.
+- Quem **recusa**: o `PageView` do load já saiu; daí em diante nenhum evento é enviado, e nas
+  visitas seguintes o script do Meta não carrega.
+- Quem **aceita**: sem mudança.
+
+Ou seja, a recusa explícita é respeitada quase por inteiro. O que mudou é o tratamento do
+silêncio: antes silêncio valia como recusa, agora vale como permissão até segunda ordem.
+
+**Texto proposto para a linha da tabela:**
+
+> | Meta Pixel (Facebook e Instagram) | Medir resultados de anúncios e exibir publicidade relevante | Ativo por padrão; desativado se você recusar |
+
+**E para o parágrafo acima dela:**
+
+> Utilizamos cookies e tecnologias semelhantes para o funcionamento da página e para medição e
+> publicidade. Os de medição começam ativos quando você chega. **Se você recusar no aviso de
+> cookies, eles param imediatamente** e não voltam nas próximas visitas.
+
+**A ressalva que a senhora precisa pesar.** A LGPD não tem um artigo sobre cookies, e a ANPD
+ainda não editou regulamento específico. Na prática convivem duas leituras: a estrita (sem
+consentimento prévio, nada de cookie não essencial — o modelo europeu) e a corrente de mercado
+(legítimo interesse para medição, art. 7º, IX, com opt-out visível). `imediato` adota a segunda.
+A maioria das LPs de resposta direta no Brasil está aí, inclusive as de escritórios de
+advocacia — o que não é o mesmo que estar certo, só que o risco é difuso e não individual.
+
+**O que não muda com `imediato`:** nenhum dado de saúde vai para o Meta. O filtro de parâmetros
+em `track()` continua barrando resposta do quiz, perfil, vínculo e motivo de saída. O Pixel
+recebe só etapa, progresso, origem e UTM.
 
 ### Item 6 — "Por quanto tempo guardamos"
 
